@@ -1992,7 +1992,15 @@ impl McpService {
         let target = target.into();
         let connection_id = target.connection_id;
         let adapter = self.adapter_for_target(target).await?;
-        let tables = adapter.list_tables().await?;
+        // An engine with no foreign keys (Firestore, MongoDB) has nothing to
+        // sweep. Asking each table anyway gets a capability miss per table,
+        // which would be reported as "could not read" on a database where
+        // there was never anything to read.
+        let tables = if adapter.capabilities().has_foreign_keys {
+            adapter.list_tables().await?
+        } else {
+            Vec::new()
+        };
 
         let mut relationships = Vec::new();
         let mut unreadable_tables = Vec::new();
@@ -4169,6 +4177,56 @@ path = ":memory:"
             view.unreadable_tables,
             vec![TableInfo::unqualified("_cf_KV")]
         );
+    }
+
+    /// An engine with no foreign keys at all, the way Firestore and MongoDB
+    /// have none: `has_foreign_keys` is false and the trait's default
+    /// `foreign_keys` answers with a capability miss.
+    struct NoForeignKeys;
+
+    #[async_trait::async_trait]
+    impl DatabaseAdapter for NoForeignKeys {
+        fn id(&self) -> &'static str {
+            "firestore"
+        }
+        fn capabilities(&self) -> Capabilities {
+            Capabilities::default()
+        }
+        async fn ping(&self) -> DbResult<()> {
+            Ok(())
+        }
+        async fn list_tables(&self) -> DbResult<Vec<TableInfo>> {
+            Ok(vec![
+                TableInfo::unqualified("orders"),
+                TableInfo::unqualified("users"),
+            ])
+        }
+        async fn query(&self, _sql: &str) -> DbResult<CoreQueryResult> {
+            Ok(CoreQueryResult::empty())
+        }
+    }
+
+    /// An engine that has no foreign keys has nothing it failed to read.
+    /// Asking every collection anyway put each one in `unreadable_tables`, and
+    /// the structure view then warned that relationships were incomplete on a
+    /// database that has none.
+    #[tokio::test]
+    async fn an_engine_without_foreign_keys_reports_nothing_unreadable() {
+        let fx = fixture();
+        write(&fx.config_path, "version = 1\n");
+        fx.service.cache.lock().await.insert(
+            "fs".to_string(),
+            super::CachedAdapter::new(Arc::new(NoForeignKeys)),
+        );
+
+        let view = fx
+            .service
+            .list_relationships("fs", None)
+            .await
+            .expect("no foreign keys is not an error");
+        assert!(view.relationships.is_empty());
+        assert!(view.unreadable_tables.is_empty());
+        assert!(!view.truncated);
     }
 
     /// The happy path reports nothing unreadable — the field is a real signal,
