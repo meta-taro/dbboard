@@ -7,7 +7,9 @@ public API is the HTTP contract in
 [`docs/api-contract.md`](docs/api-contract.md) (see
 [ADR-0011](docs/decisions.md)).
 
-## [Unreleased] — Every statement goes in one activity log
+## [Unreleased]
+
+## [0.26.0] — 2026-11-30 — Every statement goes in one activity log
 
 ### Added
 
