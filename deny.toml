@@ -134,6 +134,15 @@ ignore = [
     # workspace names it. Clears when those two move to jiff or time.
     { id = "RUSTSEC-2026-0543", reason = "chrono: unmaintained, via rmcp and schemars in dbboard-mcp; not named here, clears when upstream moves to jiff/time, not a vulnerability" },
 
+    # ---- curve25519-dalek 4.1.3 via age 0.11 (bundle encryption) ---------
+    #
+    # The AVX-512 backend miscomputes scalar multiplication. Only 5.1.0 is
+    # patched; 4.x gets no release. 4.1.3 reaches that backend only when
+    # built with a nightly compiler, and rust-toolchain.toml pins stable, so
+    # these builds never contain it. The 5.x copy is updated to 5.1.0. Clears
+    # when age moves to x25519-dalek on curve25519-dalek 5.
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3 via age 0.11: AVX-512 backend only, reachable on nightly only; stable is pinned; clears at an age release on dalek 5" },
+
     # ---- zip 4 via tauri-plugin-updater, Windows only --------------------
     #
     # The updater unpacks a downloaded .zip with `ZipArchive::new` +
