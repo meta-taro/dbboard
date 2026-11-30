@@ -14,6 +14,7 @@ use std::error::Error;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use dbboard_config::activity::{ActivityLog, Via};
 use dbboard_config::secrets::KeyringStore;
 use dbboard_mcp::{DbboardMcp, McpService};
 use rmcp::transport::stdio;
@@ -68,14 +69,16 @@ fn build_service(
             let annotations_path = sibling("annotations.toml");
             let ui_settings_path = sibling("ui-settings.toml");
             tracing::info!(config = %config_path.display(), "using config override");
-            Ok(McpService::new(
-                config_path,
-                annotations_path,
-                ui_settings_path,
-                secrets,
-            ))
+            let history_path = sibling("history.jsonl");
+            Ok(
+                McpService::new(config_path, annotations_path, ui_settings_path, secrets)
+                    .with_activity_log(ActivityLog::new(history_path, Via::Mcp)),
+            )
         }
-        None => Ok(McpService::with_default_paths(secrets)?),
+        // An agent's statements go in the same log as the window's, marked
+        // as the agent's (ADR-0178).
+        None => Ok(McpService::with_default_paths(secrets)?
+            .with_activity_log(ActivityLog::at_default(Via::Mcp)?)),
     }
 }
 

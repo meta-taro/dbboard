@@ -30,6 +30,7 @@
 //! ADR-0009) and the client binary is wiring only — neither is the right
 //! home for filesystem + OS-keychain persistence.
 
+pub mod activity;
 pub mod admin;
 pub mod ai_settings;
 pub mod ai_store;

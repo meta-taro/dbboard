@@ -31,6 +31,8 @@ serde = { workspace = true }
 # JSON before encryption — the plaintext age never sees on disk.
 serde_json = { workspace = true }
 thiserror = { workspace = true }
+# Timestamps on activity-log records (ADR-0178).
+time = { workspace = true }
 toml = { workspace = true }
 # Splitting a stored DSN back into the parts the edit form shows (ADR-0080).
 url = { workspace = true }
@@ -51,6 +53,7 @@ keyring = { workspace = true, features = ["linux-native-sync-persistent", "crypt
 
 [dev-dependencies]
 tempfile = { workspace = true }
+time = { workspace = true, features = ["macros"] }
 
 [lints]
 workspace = true

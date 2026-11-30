@@ -15369,3 +15369,86 @@ window while it happens.
   - an unknown target presses nothing
   - with no screen open, the reply gives the reason
 - The cursor's messages are translated into all eleven locales (ADR-0172).
+
+## ADR-0178 — Every statement goes in one activity log, written by the service both clients share (2026-11-30)
+
+**Status.** Accepted. Settles the question [ADR-0153](#adr-0153--historyjsonl-is-a-reserved-schema-with-no-writer-and-saying-so-comes-before-deciding-its-fate-2026-09-10) left open:
+the writer comes back, and the schema is not retired.
+
+**Context.** `history.jsonl` ([ADR-0017](#adr-0017--query-history-persistence-json-lines-schema-shared-with-dbboard-web-stage-2), extended to v:2 by
+[ADR-0027](#adr-0027--phase-4-stage-2-group-c-ai-calls-recorded-in-historyjsonl-schema-v2)) lost its only writer when the egui client was retired
+([ADR-0089](#adr-0089--the-egui-client-is-retired-tauri-is-the-only-client)). Since then the window has kept a 50-entry recall list per
+connection in the webview's storage, and statements run by an agent over
+MCP were recorded nowhere. `dbboard-web` meanwhile implements the v:2
+records desktop no longer produced.
+
+Two things made it urgent rather than tidy:
+
+- **Agents now write.** Since [ADR-0087](#adr-0087--the-mcp-server-writes-behind-a-per-connection-flag-and-a-closed-list) an agent can change data on a
+  connection a person opted in. "What did the agent run last night?" had no
+  answer short of the database's own logs.
+- **The contract is about to freeze** (v1.0). The schema `dbboard-web`
+  mirrors had to be either real or withdrawn first.
+
+**Decision.**
+
+1. **One writer, in the service both clients share.** The desktop app and
+   `dbboard-mcp` both run statements through `McpService`, so
+   `run_read_query` and `run_write` record each statement there. The record
+   type and the file handling live in `dbboard_config::activity`, next to
+   the path policy ADR-0017 already put in that crate. ADR-0017 placed the
+   writer in the UI crate; that crate no longer exists, and a writer in one
+   client would again miss the other.
+2. **The ADR-0017 record, at `v: 2`, `kind: "query"`, plus one optional
+   field: `via`.** `"app"` for a statement run from the window, `"mcp"` for
+   one run by an agent. It is a property of the process, so each builds its
+   service with an `ActivityLog` that carries it. ADR-0017 makes adding an
+   optional field additive, so `v` stays 2 and readers that ignore unknown
+   fields, as ADR-0017 §5 requires, are unaffected.
+3. **Refusals are recorded too.** A statement this layer refused (an
+   unknown connection, a write on a connection without `mcp_write`, a
+   statement the write policy rejects) is a record with `status: "error"`.
+   What an agent was stopped from doing is part of what it did. Categories
+   stay ADR-0017's five: a database's own error keeps its category, a
+   refusal here is `capability`, a missing or unreadable connection is
+   `connection`, anything else is `query`.
+4. **ADR-0017's file rules carry over unchanged.** These are: JSON Lines,
+   one `O_APPEND` write per record, mode `0o600`, rotation to
+   `history.jsonl.1` at startup past 50 MiB or 100 000 lines, statements
+   written verbatim, and a failed write never failing the statement. The
+   app and any number of MCP servers append to the same file at once
+   without a lock; that is what the single append write is for.
+5. **What is not recorded, yet.** Two things are left out:
+   - Paging through a table (`browse_page`). Those statements are
+     generated, not written by anyone, and one scroll would bury the
+     statements that matter.
+   - Inline cell edits, dumps and restores, which have their own paths.
+     They are candidates for the same log and each needs its own record
+     shape.
+6. **The window's recall list stays as it is.** It is a convenience for
+   re-running a recent statement, not a record. Reading it from the log
+   instead is possible later and changes nothing here.
+
+**Alternatives.**
+
+- **Retire the schema** (ADR-0153's option b). Rejected: it throws away
+  `dbboard-web`'s working implementation and leaves agent writes
+  unrecorded, which is the gap that matters most.
+- **Record in the MCP tool layer only.** Rejected: the window's statements
+  would stay invisible, and "who ran this" is only meaningful if both are
+  in one place.
+- **A separate file per client.** Rejected for the reason ADR-0017
+  rejected one per connection. The useful questions cut across them
+  ("everything that touched this connection today").
+
+**Consequences.**
+
+- `dbboard-web` needs no change. `via` is optional and additive. Web may
+  emit it for its own reasons, but nothing requires it, so **no mirror is
+  needed** for this ADR.
+- The file now grows with use. It holds the literal text of every
+  statement, string literals included, at the same trust level as
+  `connections.toml`, as ADR-0017 §7 decided.
+- Tests: the record shape is pinned field by field, both `via` values are
+  written to one file, and a log that cannot be written leaves the
+  statement's own result untouched.
