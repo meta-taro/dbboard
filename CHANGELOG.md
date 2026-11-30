@@ -9,6 +9,30 @@ public API is the HTTP contract in
 
 ## [Unreleased]
 
+## [0.26.0] — 2026-11-30 — Every statement goes in one activity log
+
+### Added
+
+- **Every statement dbboard runs is written to `history.jsonl`**, whether a
+  person ran it from the window or an agent ran it over MCP. Each line says
+  which (`"via": "app"` or `"via": "mcp"`), along with the connection, the
+  statement, how long it took, the row count and, when it failed, why. A
+  write an agent was not allowed to make is recorded too, as refused. The
+  file is plain JSON Lines in the config directory, so
+  `jq 'select(.via == "mcp")' history.jsonl` answers "what did the agent
+  run?". It holds the literal text of each statement, string literals
+  included, and is created readable by your user only. Nothing had written
+  this file since the egui client was retired (ADR-0178).
+
+### Fixed
+
+- **A Firestore or MongoDB connection no longer warns that its
+  relationships are incomplete.** These databases have no foreign keys, but
+  the structure view asked every collection for them anyway. Each refusal was
+  counted as a table it could not read, so the view warned about every
+  collection. An engine without foreign keys is no longer asked, and the
+  view says nothing.
+
 ## [0.25.2] — 2026-11-24 — The agent's cursor leaves when it is done
 
 ### Fixed

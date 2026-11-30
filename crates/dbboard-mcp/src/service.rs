@@ -53,7 +53,14 @@ use dbboard_connect::{
 
 use crate::export::{self, ExportOutcome};
 use crate::target::Target;
+use dbboard_config::activity::Outcome;
 
+/// A read's row count as the activity log records it.
+fn activity_rows(rows: usize) -> Outcome {
+    Outcome::Rows(u64::try_from(rows).unwrap_or(u64::MAX))
+}
+
+mod activity;
 mod history;
 mod review;
 use dbboard_core::{
@@ -691,6 +698,9 @@ pub struct McpService {
     // lookup or an update only, never across a round-trip (see
     // `adapter_for_target`).
     cache: Mutex<HashMap<String, CachedAdapter>>,
+    /// Where each statement this service runs is recorded, if anywhere
+    /// (ADR-0178). Set with [`Self::with_activity_log`].
+    activity: Option<dbboard_config::activity::ActivityLog>,
 }
 
 /// A cached adapter and when it last completed a round-trip.
@@ -784,6 +794,7 @@ impl McpService {
             ui_settings_path,
             secrets,
             cache: Mutex::new(HashMap::new()),
+            activity: None,
         }
     }
 
@@ -1494,8 +1505,25 @@ impl McpService {
         sql: &str,
         max_rows: Option<usize>,
     ) -> Result<QueryOutput, ServiceError> {
+        let target = target.into();
+        let started = Instant::now();
+        let result = self.run_read_query_unrecorded(target, sql, max_rows).await;
+        let outcome = match &result {
+            Ok(out) => activity_rows(out.row_count),
+            Err(e) => Outcome::Failed(activity::record_error(e)),
+        };
+        self.record_activity(target.connection_id, sql, started, outcome);
+        result
+    }
+
+    async fn run_read_query_unrecorded(
+        &self,
+        target: Target<'_>,
+        sql: &str,
+        max_rows: Option<usize>,
+    ) -> Result<QueryOutput, ServiceError> {
         let effective = max_rows.unwrap_or(DEFAULT_MAX_ROWS).min(MAX_MAX_ROWS);
-        let adapter = self.adapter_for_target(target.into()).await?;
+        let adapter = self.adapter_for_target(target).await?;
         // Fetch one extra row so we can tell a full-but-exact result from
         // a genuinely truncated one, then trim back to the cap.
         let probe = effective.saturating_add(1);
@@ -1592,6 +1620,21 @@ impl McpService {
     /// - [`ServiceError::WriteRefused`] if the policy refuses it.
     /// - [`ServiceError::Db`] if the engine rejects or fails it.
     pub async fn run_write(
+        &self,
+        connection_id: &str,
+        sql: &str,
+    ) -> Result<WriteOutput, ServiceError> {
+        let started = Instant::now();
+        let result = self.run_write_unrecorded(connection_id, sql).await;
+        let outcome = match &result {
+            Ok(out) => Outcome::Affected(out.rows_affected),
+            Err(e) => Outcome::Failed(activity::record_error(e)),
+        };
+        self.record_activity(connection_id, sql, started, outcome);
+        result
+    }
+
+    async fn run_write_unrecorded(
         &self,
         connection_id: &str,
         sql: &str,
@@ -1949,7 +1992,15 @@ impl McpService {
         let target = target.into();
         let connection_id = target.connection_id;
         let adapter = self.adapter_for_target(target).await?;
-        let tables = adapter.list_tables().await?;
+        // An engine with no foreign keys (Firestore, MongoDB) has nothing to
+        // sweep. Asking each table anyway gets a capability miss per table,
+        // which would be reported as "could not read" on a database where
+        // there was never anything to read.
+        let tables = if adapter.capabilities().has_foreign_keys {
+            adapter.list_tables().await?
+        } else {
+            Vec::new()
+        };
 
         let mut relationships = Vec::new();
         let mut unreadable_tables = Vec::new();
@@ -4126,6 +4177,56 @@ path = ":memory:"
             view.unreadable_tables,
             vec![TableInfo::unqualified("_cf_KV")]
         );
+    }
+
+    /// An engine with no foreign keys at all, the way Firestore and MongoDB
+    /// have none: `has_foreign_keys` is false and the trait's default
+    /// `foreign_keys` answers with a capability miss.
+    struct NoForeignKeys;
+
+    #[async_trait::async_trait]
+    impl DatabaseAdapter for NoForeignKeys {
+        fn id(&self) -> &'static str {
+            "firestore"
+        }
+        fn capabilities(&self) -> Capabilities {
+            Capabilities::default()
+        }
+        async fn ping(&self) -> DbResult<()> {
+            Ok(())
+        }
+        async fn list_tables(&self) -> DbResult<Vec<TableInfo>> {
+            Ok(vec![
+                TableInfo::unqualified("orders"),
+                TableInfo::unqualified("users"),
+            ])
+        }
+        async fn query(&self, _sql: &str) -> DbResult<CoreQueryResult> {
+            Ok(CoreQueryResult::empty())
+        }
+    }
+
+    /// An engine that has no foreign keys has nothing it failed to read.
+    /// Asking every collection anyway put each one in `unreadable_tables`, and
+    /// the structure view then warned that relationships were incomplete on a
+    /// database that has none.
+    #[tokio::test]
+    async fn an_engine_without_foreign_keys_reports_nothing_unreadable() {
+        let fx = fixture();
+        write(&fx.config_path, "version = 1\n");
+        fx.service.cache.lock().await.insert(
+            "fs".to_string(),
+            super::CachedAdapter::new(Arc::new(NoForeignKeys)),
+        );
+
+        let view = fx
+            .service
+            .list_relationships("fs", None)
+            .await
+            .expect("no foreign keys is not an error");
+        assert!(view.relationships.is_empty());
+        assert!(view.unreadable_tables.is_empty());
+        assert!(!view.truncated);
     }
 
     /// The happy path reports nothing unreadable — the field is a real signal,

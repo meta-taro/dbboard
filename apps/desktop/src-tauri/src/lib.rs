@@ -24,6 +24,7 @@ mod review;
 mod startup;
 mod ui_state;
 
+use dbboard_config::activity::{ActivityLog, Via};
 use dbboard_config::secrets::{KeyringStore, SecretStore};
 use dbboard_config::update_attempt;
 use dbboard_config::{AnnotationsAdmin, ConnectionAdmin, SavedQueryAdmin};
@@ -131,6 +132,13 @@ pub fn run() {
     let ai = ai::AiState::bootstrap(&secrets);
     let service = McpService::with_default_paths(secrets)
         .expect("resolve platform config paths for connections.toml");
+    // Everything a person runs from the window goes in the activity log next
+    // to what agents run over MCP (ADR-0178). No config dir means no log,
+    // never a failed launch.
+    let service = match ActivityLog::at_default(Via::App) {
+        Ok(log) => service.with_activity_log(log),
+        Err(_) => service,
+    };
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
