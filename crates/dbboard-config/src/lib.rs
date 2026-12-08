@@ -78,7 +78,10 @@ pub use saved_queries::{
     default_saved_queries_path, ConnectionQueries, SavedQueriesFile, SavedQuery, SavedQueryAdmin,
     SavedQueryError, SAVED_QUERIES_VERSION,
 };
-pub use secrets::{InMemorySecretStore, KeyringStore, SecretError, SecretStore, KEYRING_SERVICE};
+pub use secrets::{
+    os_secret_store, InMemorySecretStore, KeyringStore, OneItemStore, SecretError, SecretStore,
+    KEYRING_SERVICE,
+};
 pub use store::{
     default_history_path, default_path, ConnectionEntry, ConnectionFile, ConnectionKind, McpExport,
     RedisService, SshTunnelToml, CONFIG_VERSION,

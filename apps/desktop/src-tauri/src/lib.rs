@@ -25,7 +25,7 @@ mod startup;
 mod ui_state;
 
 use dbboard_config::activity::{ActivityLog, Via};
-use dbboard_config::secrets::{KeyringStore, SecretStore};
+use dbboard_config::secrets::{os_secret_store, SecretStore};
 use dbboard_config::update_attempt;
 use dbboard_config::{AnnotationsAdmin, ConnectionAdmin, SavedQueryAdmin};
 use dbboard_mcp::McpService;
@@ -90,7 +90,7 @@ pub fn run() {
     // measurement and silently flatters the number (ADR-0156).
     let startup = startup::StartupClock::started();
 
-    let secrets: Arc<dyn SecretStore> = Arc::new(KeyringStore::new());
+    let secrets: Arc<dyn SecretStore> = os_secret_store();
     let path =
         dbboard_config::default_path().expect("resolve platform config paths for connections.toml");
 

@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use dbboard_config::activity::{ActivityLog, Via};
-use dbboard_config::secrets::KeyringStore;
+use dbboard_config::secrets::{os_secret_store, SecretStore};
 use dbboard_mcp::{DbboardMcp, McpService};
 use rmcp::transport::stdio;
 use rmcp::ServiceExt;
@@ -27,7 +27,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     init_tracing();
 
     let config_override = resolve_config_override();
-    let secrets = Arc::new(KeyringStore::new());
+    let secrets = os_secret_store();
     let service = build_service(config_override, secrets)?;
     let server = DbboardMcp::new(Arc::new(service));
 
@@ -57,7 +57,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
 /// first would let this server retarget the running app's language.
 fn build_service(
     config_override: Option<PathBuf>,
-    secrets: Arc<KeyringStore>,
+    secrets: Arc<dyn SecretStore>,
 ) -> Result<McpService, Box<dyn Error>> {
     match config_override {
         Some(config_path) => {
