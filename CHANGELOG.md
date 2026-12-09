@@ -7,7 +7,9 @@ public API is the HTTP contract in
 [`docs/api-contract.md`](docs/api-contract.md) (see
 [ADR-0011](docs/decisions.md)).
 
-## [Unreleased] — One keychain prompt per update on Mac
+## [Unreleased]
+
+## [0.27.0] — 2026-12-09 — One keychain prompt per update on Mac
 
 ### Changed
 
