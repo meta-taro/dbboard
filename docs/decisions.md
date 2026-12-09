@@ -15452,3 +15452,54 @@ Two things made it urgent rather than tidy:
 - Tests: the record shape is pinned field by field, both `via` values are
   written to one file, and a log that cannot be written leaves the
   statement's own result untouched.
+
+## ADR-0179 — On macOS every secret goes in one keychain item (2026-12-08)
+
+**Status.** Accepted. Leaves [ADR-0106](#adr-0106--dbboard-ships-unsigned-and-says-so-wherever-it-is-offered) standing.
+
+**Context.** macOS ties "Always allow" on a keychain item to the code
+signature of the app it was granted to. dbboard ships unsigned (ADR-0106):
+each build carries an ad-hoc signature of its own, so after every update the
+keychain no longer recognises the app. Each secret was its own item
+(`dbboard.<id>.url`, `dbboard.<id>.token`, …), so a person with seven
+connections answered several keychain prompts in a row after each update,
+and "Always allow" never stuck.
+
+Only a stable signature makes the grant survive an update. That means an
+Apple Developer ID, or a certificate kept as a CI secret, and either one
+reopens ADR-0106. It is the maintainer's to decide and is not decided here.
+What can be fixed without it is the number of prompts.
+
+**Decision.**
+
+1. **On macOS, every secret lives in one keychain item.** The item is under
+   the usual service `dbboard`, account `dbboard.all-secrets`, and holds a
+   JSON map of reference → value. `OneItemStore` wraps the per-item store
+   and implements the same `SecretStore` trait, so nothing that reads or
+   writes a secret changes. An update now costs one prompt, not one per
+   secret.
+2. **Other platforms are unchanged.** Windows Credential Manager caps an
+   entry at 2,560 bytes, which one Firestore service-account key nearly
+   fills on its own. Neither it nor Secret Service prompts per item, so
+   there is nothing to gain there.
+3. **Secrets an earlier version stored move over as they are read.** A
+   reference not in the one item is looked up under its own name, the way
+   earlier versions stored it, and copied in. The old item is left in
+   place, so a person who goes back to an older build still connects. It is
+   removed when the secret is changed or deleted, because from then on it
+   would hold the previous password.
+4. **An item that does not parse is never written over.** Saving an empty
+   map over it would lose every saved password at once. The read fails
+   instead, and the person sees the error.
+
+**Consequences.**
+
+- The first launch after this update still prompts once per secret, once,
+  as each one is copied in. After that it is one prompt per update.
+- Two processes saving a secret at the same moment (the app and
+  `dbboard-mcp`) can lose one of the two writes, because each rewrites the
+  whole item. Saving a connection is done by hand and rarely, so this is
+  accepted rather than solved with a cross-process lock.
+- Keychain Access shows one `dbboard` item where it showed several. Deleting
+  that one item deletes every saved password, which is what the single
+  service name already promised (ADR-0013).

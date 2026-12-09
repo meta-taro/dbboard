@@ -15,7 +15,11 @@
 //! OS UI by that single string.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+
+mod one_item;
+
+pub use one_item::{OneItemStore, ONE_ITEM_REF};
 
 use thiserror::Error;
 
@@ -178,6 +182,22 @@ impl SecretStore for KeyringStore {
         Self::entry(key_ref)?
             .delete_credential()
             .map_err(|err| Self::map_err(key_ref, err))
+    }
+}
+
+/// The secret store this platform's apps should use.
+///
+/// On macOS every secret goes in one keychain item ([`OneItemStore`],
+/// ADR-0179), so an update costs one keychain prompt rather than one per
+/// secret. Elsewhere each secret keeps its own entry: Windows Credential
+/// Manager caps an entry at 2,560 bytes, which one service-account key
+/// nearly fills on its own, and neither it nor Secret Service prompts.
+#[must_use]
+pub fn os_secret_store() -> Arc<dyn SecretStore> {
+    if cfg!(target_os = "macos") {
+        Arc::new(OneItemStore::new(KeyringStore::new()))
+    } else {
+        Arc::new(KeyringStore::new())
     }
 }
 
