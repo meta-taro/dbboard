@@ -7,7 +7,20 @@ public API is the HTTP contract in
 [`docs/api-contract.md`](docs/api-contract.md) (see
 [ADR-0011](docs/decisions.md)).
 
-## [Unreleased]
+## [Unreleased] — One keychain prompt per update on Mac
+
+### Changed
+
+- **On macOS, an update asks for the keychain once, not once per saved
+  password.** dbboard is unsigned, so macOS treats every new version as a
+  different app and forgets "Always allow". Until now each saved secret was
+  its own keychain item, and a person with several connections answered one
+  prompt per secret after every update. Every secret now goes in one item,
+  so it is one prompt. Secrets saved by earlier versions move over the
+  first time each one is read; that first launch still asks once per
+  secret, and never again. The old items stay where they were, so going
+  back to an older version still works. Windows and Linux are unchanged
+  ([ADR-0179](docs/decisions.md)).
 
 ## [0.26.0] — 2026-11-30 — Every statement goes in one activity log
 
