@@ -123,7 +123,10 @@ release ships a `SHA256SUMS.txt`; verify your download before running it.
 The binaries are **not code-signed**, and will not be — a certificate is a
 recurring purchase this project does not make ([ADR-0106](docs/decisions.md)).
 Windows SmartScreen / macOS Gatekeeper therefore warn on first launch, on
-every release. The checksum is what you verify instead.
+every release. The checksum is what you verify instead. For the same reason,
+macOS asks once after each update before dbboard may read your saved
+passwords from the keychain. Since v0.27 that is one prompt, not one per
+saved password ([ADR-0179](docs/decisions.md)).
 
 ## Goals
 
