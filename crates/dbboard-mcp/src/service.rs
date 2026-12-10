@@ -61,6 +61,7 @@ fn activity_rows(rows: usize) -> Outcome {
 }
 
 mod activity;
+mod edit;
 mod history;
 mod review;
 use dbboard_core::{
@@ -72,6 +73,7 @@ use dbboard_core::{
     Row, SchemaDiff, TableInfo, TableSchema, TableSnapshot, UpdatePlan, Value, WriteBackError,
     WritePolicyViolation, WriteStatement,
 };
+pub use edit::EditVerdict;
 pub use history::{CommitLogView, DEFAULT_COMMIT_LIMIT, DEFAULT_ROW_VERSIONS, MAX_COMMIT_LIMIT};
 pub use review::{PendingView, ReviewAnswer};
 use serde::Serialize;
@@ -2840,6 +2842,63 @@ path = ":memory:"
                 .expect("insert");
         }
         fx
+    }
+
+    /// ADR-0180: a hand-written `SELECT *` over a keyed table is editable, and
+    /// the verdict carries the schema the grid keys its edits with.
+    #[tokio::test]
+    async fn a_hand_written_select_star_over_a_keyed_table_is_editable() {
+        let fx = seeded_turso_fixture().await;
+        let verdict = fx
+            .service
+            .edit_verdict("mem", "SELECT * FROM items WHERE id < 3")
+            .await
+            .expect("verdict");
+        let EditVerdict::Editable { table, schema } = verdict else {
+            panic!("expected editable, got {verdict:?}");
+        };
+        assert_eq!(table, TableInfo::unqualified("items"));
+        assert_eq!(schema.primary_key, vec!["id".to_string()]);
+    }
+
+    /// The key has to be on screen for an edit to name its row, and the
+    /// reason reaches the caller as data rather than as an error.
+    #[tokio::test]
+    async fn a_hand_written_select_without_the_key_says_why_it_is_read_only() {
+        let fx = seeded_turso_fixture().await;
+        let verdict = fx
+            .service
+            .edit_verdict("mem", "SELECT name FROM items")
+            .await
+            .expect("verdict");
+        assert_eq!(
+            verdict,
+            EditVerdict::ReadOnly {
+                reason: dbboard_core::NotEditable::KeyNotSelected
+            }
+        );
+        let json = serde_json::to_string(&verdict).expect("serialize");
+        assert_eq!(
+            json,
+            r#"{"verdict":"read_only","reason":"key-not-selected"}"#
+        );
+    }
+
+    /// A join is turned away before any table is described.
+    #[tokio::test]
+    async fn a_hand_written_join_is_read_only() {
+        let fx = seeded_turso_fixture().await;
+        let verdict = fx
+            .service
+            .edit_verdict("mem", "SELECT * FROM items a JOIN items b ON a.id = b.id")
+            .await
+            .expect("verdict");
+        assert_eq!(
+            verdict,
+            EditVerdict::ReadOnly {
+                reason: dbboard_core::NotEditable::SeveralTables
+            }
+        );
     }
 
     /// ADR-0162: an engine that holds one database per connection says so as

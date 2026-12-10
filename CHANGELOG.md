@@ -7,7 +7,25 @@ public API is the HTTP contract in
 [`docs/api-contract.md`](docs/api-contract.md) (see
 [ADR-0011](docs/decisions.md)).
 
-## [Unreleased]
+## [Unreleased] — A query you typed is editable when its rows are one table's
+
+### Added
+
+- **The rows of a hand-written `SELECT` can be edited**, the way a table
+  opened from the sidebar can, when each row on screen is one row of one
+  table: a single table in `FROM`, no join, no `DISTINCT` / `GROUP BY` /
+  `HAVING`, only plain columns or `*`, and every primary-key column among
+  them. The statement is read with the SQL parser dbboard already uses for
+  its read-only check, and anything it cannot prove stays read-only
+  (ADR-0180).
+
+### Changed
+
+- **A read-only result always says why** above the grid: which of the
+  conditions above it missed, that the table has no primary key, or that
+  dbboard could not check. Before, only a browsed table without a key said
+  anything, and a refused double-click on any other result looked like a
+  bug.
 
 ## [0.27.0] — 2026-12-09 — One keychain prompt per update on Mac
 

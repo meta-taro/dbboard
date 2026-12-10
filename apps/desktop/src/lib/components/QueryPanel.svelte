@@ -6,6 +6,7 @@
     runReadQuery,
     browsePage,
     describeTable,
+    editVerdict,
     configPath,
     type QueryOutput,
     type TableInfo,
@@ -25,7 +26,14 @@
     type Cursor,
   } from '$lib/query/pages';
   import { enumColumns } from '$lib/grid/enum';
-  import { belongsTo, editContextFor, type ResultOrigin } from '$lib/query/origin';
+  import {
+    belongsTo,
+    browseReason,
+    editContextFor,
+    setupFromVerdict,
+    type ReadOnlyReason,
+    type ResultOrigin,
+  } from '$lib/query/origin';
   import { placePopover, type PopoverPlacement } from '$lib/layout/popover';
   import { runStatus } from '$lib/status/status.svelte';
   import { latency, untilPainted } from '$lib/status/latency.svelte';
@@ -93,19 +101,26 @@
           `width:${historyWidth}px;max-height:${historyPop.maxHeight}px`,
   );
 
-  // Editable-browse context. When the current result came from a sidebar
-  // "Select top 100" (a known table, not an arbitrary query), we load its
-  // primary key so the grid can offer inline cell editing (ADR-0042). A
-  // manual Run or a history replay clears this — only a browse is editable.
+  // The table the rows on screen go back to, with its primary key, so the
+  // grid can offer inline cell editing (ADR-0042). A browse knows its table;
+  // a hand-written query has one only when the server finds that its rows are
+  // a single table's, key included (ADR-0180).
   let editTable = $state<TableInfo | null>(null);
   let editPk = $state<string[]>([]);
   // Members of the browsed table's ENUM columns, by column name — read from the
   // same schema call as the primary key, because the member list exists only in
   // the declared type and never in the result-set metadata (ADR-0102).
   let editEnums = $state<Record<string, string[]>>({});
-  // A browsed table that has NO declared primary key: editable-intent but not
-  // safely keyable, so we show a read-only reason instead of edit affordances.
-  const noPk = $derived(editTable !== null && editPk.length === 0);
+  // Whether the rows came from a browse (paged, rebuilt by the backend) or a
+  // statement someone typed (run as written, never paged).
+  let browsing = $state(false);
+  // Why a hand-written query's rows are read-only, as the server said.
+  let handReason = $state<ReadOnlyReason | null>(null);
+  // Read-only rows always say why: without it a refused double-click looks
+  // like a bug, and was reported as one.
+  const readOnlyReason = $derived(
+    browsing ? browseReason(editTable, editPk) : handReason,
+  );
   // The connection and database the current result came from (ADR-0162).
   // Captured when the statement starts, so paging and edits keep going there
   // even after the sidebar points somewhere else.
@@ -130,6 +145,7 @@
     editTable = null;
     editPk = [];
     editEnums = {};
+    handReason = null;
   }
   // Keyset paging over a browsed table (ADR-0145). The trail of cursors and
   // what the pager may offer are decided in `$lib/query/pages`, which is where
@@ -138,7 +154,7 @@
   let pageIndex = $state(0);
   // A hand-written statement is run as written and never paged, so the pager
   // appears only for a browse.
-  const paging = $derived(result !== null && editTable !== null);
+  const paging = $derived(result !== null && browsing && editTable !== null);
   const pager = $derived(pageState(paging ? result : null, pageIndex));
 
   // First-run guidance: with no connection configured the Run button can only
@@ -178,9 +194,12 @@
     resultOrigin = origin;
     busy = true;
     error = '';
+    browsing = table !== null;
     editTable = table;
     editPk = [];
     editEnums = {};
+    handReason = null;
+    const statement = sql;
     cursors = firstTrail();
     pageIndex = 0;
     const limit = rowLimit;
@@ -191,7 +210,7 @@
     // The status bar's clock stops at the reply; this one waits for the grid
     // to paint, which is what a person is actually waiting for.
     const timed = await untilPainted(async () => {
-      const rows = await runReadQuery(connId, sql, limit, database);
+      const rows = await runReadQuery(connId, statement, limit, database);
       runStatus.end(false);
       // The connection changed while the query ran: these rows are not for
       // what is selected now, and the switch has already cleared the grid.
@@ -207,8 +226,10 @@
     }
     try {
       if (timed.failed) throw timed.error;
-      queryHistory.record(connId, sql);
-      if (table) {
+      queryHistory.record(connId, statement);
+      if (!table) {
+        await setUpHandEdit(origin, statement);
+      } else {
         // A failed schema read just leaves the table read-only (empty PK); the
         // rows still show. Never let it mask a successful query.
         try {
@@ -231,7 +252,26 @@
     }
   }
 
-  // The Run button and history replay run arbitrary SQL — never editable.
+  // Ask whether a hand-written query's rows can be edited (ADR-0180). The rows
+  // are already on screen; this only decides whether they take edits.
+  async function setUpHandEdit(origin: ResultOrigin, statement: string) {
+    let verdict = null;
+    try {
+      verdict = await editVerdict(origin.connectionId, statement, origin.database);
+    } catch {
+      // Asking failed (the table could not be described, say). The rows stay
+      // read-only and say that it could not be checked.
+    }
+    if (resultOrigin !== origin) return;
+    const setup = setupFromVerdict(verdict);
+    editTable = setup.table;
+    editPk = setup.schema?.primary_key ?? [];
+    editEnums = setup.schema ? enumColumns(setup.schema.columns) : {};
+    handReason = setup.reason;
+  }
+
+  // The Run button and history replay run the statement as written; its rows
+  // take edits only when the server finds they are one table's (ADR-0180).
   function run() {
     execute(null);
   }
@@ -241,7 +281,7 @@
   // The *same page*, not the first one: a save on page 7 that dropped the
   // reader back to page 1 would be its own bug report.
   function reloadAfterSave() {
-    if (editTable) {
+    if (browsing && editTable) {
       readPage(editTable, pageIndex);
     } else {
       execute(null);
@@ -258,7 +298,9 @@
     const connId = origin.connectionId;
     busy = true;
     error = '';
+    browsing = true;
     editTable = table;
+    handReason = null;
     const limit = rowLimit;
     runStatus.begin();
     try {
@@ -308,11 +350,11 @@
   }
 
   function nextPage() {
-    if (editTable && pager.canNext) readPage(editTable, pageIndex + 1);
+    if (browsing && editTable && pager.canNext) readPage(editTable, pageIndex + 1);
   }
 
   function prevPage() {
-    if (editTable && pager.canPrev) readPage(editTable, pageIndex - 1);
+    if (browsing && editTable && pager.canPrev) readPage(editTable, pageIndex - 1);
   }
 
   function loadFromHistory(entry: string) {
@@ -486,8 +528,8 @@
 
   {#if result}
     <div class="result">
-      {#if noPk}
-        <p class="readonly-note" role="note">{i18n.t('edit-readonly-no-pk')}</p>
+      {#if readOnlyReason}
+        <p class="readonly-note" role="note">{i18n.t(`edit-readonly-${readOnlyReason}`)}</p>
       {/if}
       <ResultGrid
         columns={result.columns}

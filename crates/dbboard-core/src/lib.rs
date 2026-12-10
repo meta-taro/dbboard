@@ -12,6 +12,7 @@ mod adapter;
 mod browse;
 mod capabilities;
 mod dump;
+mod edit_source;
 mod error;
 mod history;
 mod limits;
@@ -38,6 +39,7 @@ pub use dump::{
     DumpSink, TableFailure, TablePlan, TableTruncation, DEFAULT_BACKUP_WARN_ROWS,
     INSERT_BATCH_ROWS, READ_PAGE_ROWS,
 };
+pub use edit_source::{edit_source, EditSource, NotEditable, Selected};
 pub use error::{DbError, DbResult};
 pub use history::{
     changed_columns, BlameEntry, ChangeKind, Commit, CommitDiff, HistoryReader, RowChange,
