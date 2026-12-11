@@ -3332,6 +3332,65 @@ path = ":memory:"
         assert_eq!(name_of(&fx, 2).await, Some(Value::Text("n2".to_owned())));
     }
 
+    /// The whole edit, end to end as the grid does it: the verdict on a
+    /// hand-written query names the key, the save keys its `WHERE` on that
+    /// key's original value, and exactly that row changes. Once for a primary
+    /// key (ADR-0180) and once for a unique index standing in for one
+    /// (ADR-0181).
+    #[tokio::test]
+    async fn an_edit_saved_through_the_verdicts_key_changes_exactly_that_row() {
+        let fx = seeded_turso_fixture().await;
+        unkeyed_tables(&fx).await;
+        let adapter = fx.service.adapter_for("mem").await.expect("connect mem");
+        adapter
+            .query("INSERT INTO stations (code, label) VALUES ('NR', 'North Ridge'), ('LB', 'Lower Basin')")
+            .await
+            .expect("seed stations");
+
+        for (sql, table, key_value, check) in [
+            (
+                "SELECT * FROM items WHERE id < 3",
+                "items",
+                Value::Integer(2),
+                "SELECT name FROM items ORDER BY id",
+            ),
+            (
+                "SELECT code, label FROM stations",
+                "stations",
+                Value::Text("NR".to_owned()),
+                "SELECT label FROM stations ORDER BY code",
+            ),
+        ] {
+            let verdict = fx.service.edit_verdict("mem", sql).await.expect("verdict");
+            let EditVerdict::Editable { key, .. } = verdict else {
+                panic!("expected editable for {sql}, got {verdict:?}");
+            };
+            let edited = if table == "items" { "name" } else { "label" };
+            let plan = UpdatePlan {
+                table: TableInfo::unqualified(table),
+                key: RowKey::Columns(vec![(key[0].clone(), key_value)]),
+                edits: vec![(edited.to_owned(), CellValue::Text("edited".to_owned()))],
+            };
+            let affected = fx
+                .service
+                .apply_row_update("mem", &plan)
+                .await
+                .expect("save");
+            assert_eq!(affected, 1, "{sql}");
+            let out = fx
+                .service
+                .run_read_query("mem", check, None)
+                .await
+                .expect("read back");
+            let values: Vec<Value> = out.rows.iter().map(|r| r.values()[0].clone()).collect();
+            let edited_count = values
+                .iter()
+                .filter(|v| **v == Value::Text("edited".to_owned()))
+                .count();
+            assert_eq!(edited_count, 1, "{sql}: {values:?}");
+        }
+    }
+
     #[tokio::test]
     async fn apply_row_update_can_clear_a_cell_to_null() {
         let fx = seeded_turso_fixture().await;
