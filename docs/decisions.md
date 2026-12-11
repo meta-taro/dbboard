@@ -15555,3 +15555,54 @@ behind the scenes, offering a rewritten statement for joins and groups, and
 keying on a unique non-null index where there is no primary key. Each
 widens what counts as editable, so each needs the same proof and gets its
 own record.
+
+## ADR-0181 — A unique index over non-null columns keys edits where there is no primary key (2026-12-11)
+
+**Context.** Edits are saved with an `UPDATE … WHERE` built from the row's
+key columns, and until now only a declared primary key counted
+(ADR-0042, ADR-0180). Plenty of real tables have no primary key and are
+still keyed in practice: a `UNIQUE` constraint on a code or an email, or a
+unique index added later. Those tables were read-only for no reason the
+person could see, since their rows can be told apart.
+
+**Decision.** Where a table has no primary key, the narrowest unique index
+that can stand in for one keys its edits, both for a browsed table and for a
+hand-written query over it. The choice lives in
+`dbboard_core::row_key`, and an index qualifies only when all of these
+hold:
+
+- it is unique;
+- every column in it is declared `NOT NULL` — a unique index lets any number
+  of rows share `NULL`, so a nullable column cannot name one row;
+- it is *plain*: every part is a named column and it covers every row. A
+  partial index (`WHERE …`) leaves the rows outside it unconstrained, and an
+  expression part (`lower(name)`) says nothing about the column it mentions.
+  Postgres also requires the index to be valid, since one left by a failed
+  `CREATE INDEX CONCURRENTLY` enforces nothing.
+
+Among qualifying indexes the fewest columns win, then the first by name, so
+the answer does not depend on the order an engine lists them in. A declared
+primary key always wins.
+
+`IndexInfo` gains `plain`, which each adapter fills from what its engine
+reports: `indpred`, `indexprs` and `indisvalid` on Postgres, the `partial`
+column of `PRAGMA index_list` and a `NULL` name in `PRAGMA index_info` on
+SQLite, libSQL and D1, and a `NULL` column name (a functional key part) on
+MySQL, which has no partial indexes. It defaults to `false`, including for a
+payload from before the field existed: calling an index plain wrongly could
+save an edit to the wrong row, while calling it not plain wrongly only
+leaves a table read-only.
+
+Reading a functional key part on MySQL used to fail the whole index listing,
+because the `NULL` column name was read as text. It is now dropped from the
+index's columns, which also fixes the schema comparison for such tables.
+
+**Consequences.** Indexes are read only for a table without a primary key,
+so a keyed table costs no extra round trip. The read-only reason codes keep
+their names (`no-primary-key`, `key-not-selected`); their sentences now
+mention the unique index. The SQLite `rowid` fallback in `RowIdentity` is
+unchanged and still unused by the grid.
+
+**Not in this decision.** Adding a missing key to a hand-written statement
+behind the scenes, and offering a rewritten statement for joins and groups,
+remain open from ADR-0180.

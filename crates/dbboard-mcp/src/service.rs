@@ -73,7 +73,7 @@ use dbboard_core::{
     Row, SchemaDiff, TableInfo, TableSchema, TableSnapshot, UpdatePlan, Value, WriteBackError,
     WritePolicyViolation, WriteStatement,
 };
-pub use edit::EditVerdict;
+pub use edit::{EditTable, EditVerdict};
 pub use history::{CommitLogView, DEFAULT_COMMIT_LIMIT, DEFAULT_ROW_VERSIONS, MAX_COMMIT_LIMIT};
 pub use review::{PendingView, ReviewAnswer};
 use serde::Serialize;
@@ -1742,8 +1742,9 @@ impl McpService {
     /// the adapter's `execute`, and returns the engine's affected-row count
     /// so the caller can confirm exactly one row changed.
     ///
-    /// The `WHERE` key comes from the row's declared primary key, so a
-    /// well-formed plan can only ever match zero or one row; the caller
+    /// The `WHERE` key comes from the table's row key — its primary key, or
+    /// a unique index over non-null columns (ADR-0181) — so a well-formed
+    /// plan can only ever match zero or one row; the caller
     /// (the Tauri command) treats anything other than one as a conflict and
     /// re-reads, rather than this layer guessing.
     ///
@@ -2854,11 +2855,71 @@ path = ":memory:"
             .edit_verdict("mem", "SELECT * FROM items WHERE id < 3")
             .await
             .expect("verdict");
-        let EditVerdict::Editable { table, schema } = verdict else {
+        let EditVerdict::Editable { table, schema, key } = verdict else {
             panic!("expected editable, got {verdict:?}");
         };
         assert_eq!(table, TableInfo::unqualified("items"));
         assert_eq!(schema.primary_key, vec!["id".to_string()]);
+        assert_eq!(key, vec!["id".to_string()]);
+    }
+
+    /// ADR-0181: a table with no primary key is keyed by a unique index over
+    /// non-null columns, and one whose only unique index allows NULL is not.
+    async fn unkeyed_tables(fx: &Fixture) {
+        let adapter = fx.service.adapter_for("mem").await.expect("connect mem");
+        for sql in [
+            "CREATE TABLE stations (code TEXT NOT NULL, label TEXT)",
+            "CREATE UNIQUE INDEX stations_code ON stations (code)",
+            "CREATE TABLE contacts (email TEXT, label TEXT)",
+            "CREATE UNIQUE INDEX contacts_email ON contacts (email)",
+        ] {
+            adapter.query(sql).await.expect(sql);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_unique_index_over_non_null_columns_keys_a_table_without_a_primary_key() {
+        let fx = seeded_turso_fixture().await;
+        unkeyed_tables(&fx).await;
+        let verdict = fx
+            .service
+            .edit_verdict("mem", "SELECT code, label FROM stations")
+            .await
+            .expect("verdict");
+        let EditVerdict::Editable { key, .. } = verdict else {
+            panic!("expected editable, got {verdict:?}");
+        };
+        assert_eq!(key, vec!["code".to_string()]);
+
+        let browse = fx
+            .service
+            .edit_table("mem", &TableInfo::unqualified("stations"))
+            .await
+            .expect("edit table");
+        assert_eq!(browse.key, vec!["code".to_string()]);
+    }
+
+    #[tokio::test]
+    async fn a_unique_index_that_allows_null_leaves_the_table_read_only() {
+        let fx = seeded_turso_fixture().await;
+        unkeyed_tables(&fx).await;
+        let verdict = fx
+            .service
+            .edit_verdict("mem", "SELECT * FROM contacts")
+            .await
+            .expect("verdict");
+        assert_eq!(
+            verdict,
+            EditVerdict::ReadOnly {
+                reason: dbboard_core::NotEditable::NoPrimaryKey
+            }
+        );
+        let browse = fx
+            .service
+            .edit_table("mem", &TableInfo::unqualified("contacts"))
+            .await
+            .expect("edit table");
+        assert!(browse.key.is_empty());
     }
 
     /// The key has to be on screen for an edit to name its row, and the

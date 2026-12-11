@@ -457,3 +457,39 @@ async fn no_default_database_lists_every_database() {
         );
     }
 }
+
+/// ADR-0181: a functional key part (`MySQL` 8.0.13+) has no column name.
+/// Listing such an index used to fail outright; now it is listed without
+/// that part and marked not plain, so it cannot key edits.
+#[tokio::test]
+async fn list_indexes_says_which_indexes_are_plain() {
+    let Some(config) = config_from_env() else {
+        eprintln!("skipping: DBBOARD_MYSQL_URL not set");
+        return;
+    };
+    let adapter = MySqlAdapter::connect(config).await.expect("connect");
+    let table = format!("dbboard_my_idx_{}", std::process::id());
+    adapter
+        .query(&format!("DROP TABLE IF EXISTS {table}"))
+        .await
+        .expect("pre-drop");
+    for sql in [
+        format!("CREATE TABLE {table} (code VARCHAR(20) NOT NULL, name VARCHAR(20) NOT NULL)"),
+        format!("CREATE UNIQUE INDEX a_plain ON {table} (code)"),
+        format!("CREATE UNIQUE INDEX b_expression ON {table} (code, (lower(name)))"),
+    ] {
+        adapter.query(&sql).await.expect(&sql);
+    }
+    let indexes = adapter
+        .list_indexes(&dbboard_core::TableInfo::unqualified(&table))
+        .await
+        .expect("list indexes");
+    adapter
+        .query(&format!("DROP TABLE {table}"))
+        .await
+        .expect("drop");
+
+    let plain: Vec<(&str, bool)> = indexes.iter().map(|i| (i.name.as_str(), i.plain)).collect();
+    assert_eq!(plain, vec![("a_plain", true), ("b_expression", false)]);
+    assert_eq!(indexes[1].columns, vec!["code".to_string()]);
+}

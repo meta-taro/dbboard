@@ -817,6 +817,7 @@ mod tests {
             name: name.to_owned(),
             columns: columns.iter().map(|c| (*c).to_string()).collect(),
             unique,
+            plain: true,
         }
     }
 

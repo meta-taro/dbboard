@@ -386,7 +386,7 @@ impl DatabaseAdapter for MySqlAdapter {
                 Ok(IndexRow {
                     name: text_at(row, 0)?,
                     unique: non_unique == 0,
-                    column: text_at(row, 2)?,
+                    column: opt_text_at(row, 2)?,
                 })
             })
             .collect::<DbResult<Vec<_>>>()?;
@@ -904,24 +904,31 @@ struct FkRow {
 struct IndexRow {
     name: String,
     unique: bool,
-    column: String,
+    /// `None` for a functional key part (MySQL 8.0.13+), which has an
+    /// expression where the column name would be.
+    column: Option<String>,
 }
 
 /// Fold [`INDEXES_SQL`] rows into one [`IndexInfo`] per index, in key order.
+///
+/// A functional key part is dropped rather than given an invented name, and
+/// makes its index not plain (ADR-0181). `MySQL` has no partial indexes, so
+/// that is the only way one stops being plain.
 fn assemble_indexes(rows: Vec<IndexRow>) -> Vec<IndexInfo> {
     let mut out: Vec<IndexInfo> = Vec::new();
     for r in rows {
-        if out.last().is_some_and(|i| i.name == r.name) {
-            out.last_mut()
-                .expect("checked above")
-                .columns
-                .push(r.column);
-        } else {
+        if out.last().is_none_or(|i| i.name != r.name) {
             out.push(IndexInfo {
                 name: r.name,
-                columns: vec![r.column],
+                columns: Vec::new(),
                 unique: r.unique,
+                plain: true,
             });
+        }
+        let index = out.last_mut().expect("pushed above when missing");
+        match r.column {
+            Some(column) => index.columns.push(column),
+            None => index.plain = false,
         }
     }
     out
@@ -1324,22 +1331,47 @@ mod tests {
             IndexRow {
                 name: "i".into(),
                 unique: false,
-                column: "b".into(),
+                column: Some("b".into()),
             },
             IndexRow {
                 name: "i".into(),
                 unique: false,
-                column: "a".into(),
+                column: Some("a".into()),
             },
             IndexRow {
                 name: "u_email".into(),
                 unique: true,
-                column: "email".into(),
+                column: Some("email".into()),
             },
         ]);
         assert_eq!(indexes.len(), 2);
         assert_eq!(indexes[0].columns, vec!["b".to_string(), "a".to_string()]);
         assert!(indexes[1].unique);
+        assert!(indexes[0].plain && indexes[1].plain);
+    }
+
+    #[test]
+    fn a_functional_key_part_is_dropped_and_the_index_is_not_plain() {
+        // MySQL 8 reports a NULL column name for an expression part. Reading
+        // it as text used to fail the whole listing; inventing a name would be
+        // worse. The index stays listed, without that part, and cannot key
+        // edits (ADR-0181).
+        use super::IndexRow;
+        let indexes = super::assemble_indexes(vec![
+            IndexRow {
+                name: "u_code_lower".into(),
+                unique: true,
+                column: Some("code".into()),
+            },
+            IndexRow {
+                name: "u_code_lower".into(),
+                unique: true,
+                column: None,
+            },
+        ]);
+        assert_eq!(indexes.len(), 1);
+        assert_eq!(indexes[0].columns, vec!["code".to_string()]);
+        assert!(!indexes[0].plain);
     }
 
     #[test]
