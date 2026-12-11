@@ -15503,3 +15503,55 @@ What can be fixed without it is the number of prompts.
 - Keychain Access shows one `dbboard` item where it showed several. Deleting
   that one item deletes every saved password, which is what the single
   service name already promised (ADR-0013).
+
+## ADR-0180 — A hand-written query is editable when its rows are one table's (2026-12-10)
+
+**Status.** Accepted. Extends [ADR-0042](#adr-0042--inline-cell-editing-the-first-write-back-path) from a browse to any statement that can be shown to read one table row for row.
+
+**Context.** Inline editing was decided by *where a result came from*: a
+table opened from the sidebar was editable, and anything typed into the
+editor was not, even `SELECT * FROM customers LIMIT 100`, which returns the
+same rows. The rule was safe, because the rows of an arbitrary statement
+need not map to rows anywhere, but it answered the wrong question. Worse,
+the refusal was silent: a double-click opened the value dialog and nothing
+said the result was read-only, so it was reported as a bug.
+
+**Decision.**
+
+1. **The question is whether the rows can be found, not where they came
+   from.** `dbboard_core::edit_source` parses the statement with the same
+   `sqlparser` crate the read-only check uses (ADR-0046), so no dependency
+   is added. A statement passes only when it is exactly one plain `SELECT`
+   with no `WITH`; one table in `FROM`, written as a name and not a
+   function, subquery, point in time or sample; no join; no `DISTINCT`,
+   `GROUP BY`, `HAVING` or window; and a projection of `*` (with nothing
+   excluded, renamed or replaced) or bare column names. Then the table is
+   described, and every primary-key column must be among the selected ones.
+2. **Doubt is read-only.** The cost of a wrong answer is lopsided: an
+   editable result shown read-only is an inconvenience, a read-only one
+   shown editable writes to rows nobody meant to touch. Hence the narrow
+   projection: an alias or an expression could be proved harmless column by
+   column, but refusing the whole result costs only the convenience.
+   Names are compared exactly as the database reports them. Postgres folds
+   an unquoted identifier to lower case and the check does the same;
+   `SELECT ID` against a key called `id` on MySQL stays read-only.
+3. **Every read-only result says why.** The verdict is either the table
+   with its schema or a reason code (`several-tables`, `grouped`,
+   `key-not-selected`, …), and the grid shows that reason in the user's
+   language. A browse of a keyless table keeps its existing sentence under
+   the same scheme, and a verdict that could not be fetched says so rather
+   than nothing.
+4. **The verdict is asked after the rows are shown.** It never delays a
+   result, and a failure to ask leaves the rows on screen, read-only.
+5. **The MCP server does not expose it.** It answers a question about a
+   grid on a person's screen; an agent that wants to change a row uses
+   `run_write` behind its own gate (ADR-0087).
+6. **A hand-written result is not paged.** It is run as written
+   (ADR-0145); saving an edit re-runs the statement rather than switching
+   to a browse.
+
+**Not in this decision.** Adding a missing primary key to the statement
+behind the scenes, offering a rewritten statement for joins and groups, and
+keying on a unique non-null index where there is no primary key. Each
+widens what counts as editable, so each needs the same proof and gets its
+own record.

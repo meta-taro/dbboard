@@ -25,6 +25,7 @@ slot — it never holds a release, and slots are not renumbered when it moves.
 
 | Version | Headline | What it carries |
 |---|---|---|
+| **v0.28** | A query you typed is editable when its rows are one table's | The rows of a hand-written single-table `SELECT` take edits when the primary key is among the columns, and every read-only result says why (ADR-0180). Adding a missing key behind the scenes, offering a rewrite for joins and groups, and keying on a unique non-null index instead of a primary key are left for a later slot. |
 | **v1.0** | The HTTP contract freezes | Not a feature release. `docs/api-contract.md` becomes the public API for SemVer ([ADR-0011](decisions.md)): #161 settled — it did not reproduce on 0.17.0 in the environment the report names (issue 0021 gate 1), which is not the same as fixed and is recorded as such; the contract mirrored to `dbboard-web`; sheets 001–003 executed by a person. |
 
 New adapters (DuckDB, SQL Server, Redis/Valkey, ClickHouse,
