@@ -7,7 +7,9 @@ public API is the HTTP contract in
 [`docs/api-contract.md`](docs/api-contract.md) (see
 [ADR-0011](docs/decisions.md)).
 
-## [Unreleased] — A query you typed is editable when its rows are one table's
+## [Unreleased]
+
+## [0.28.0] — 2026-12-11 — A query you typed is editable when its rows are one table's
 
 ### Added
 
