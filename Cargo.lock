@@ -1515,7 +1515,7 @@ checksum = "a4ae5f15dda3c708c0ade84bfee31ccab44a3da4f88015ed22f63732abe300c8"
 
 [[package]]
 name = "dbboard-ai"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "async-trait",
  "dbboard-core",
@@ -1528,7 +1528,7 @@ dependencies = [
 
 [[package]]
 name = "dbboard-anthropic"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "async-trait",
  "dbboard-ai",
@@ -1543,7 +1543,7 @@ dependencies = [
 
 [[package]]
 name = "dbboard-bench"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "dbboard-config",
  "dbboard-core",
@@ -1556,7 +1556,7 @@ dependencies = [
 
 [[package]]
 name = "dbboard-config"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "age",
  "directories",
@@ -1574,7 +1574,7 @@ dependencies = [
 
 [[package]]
 name = "dbboard-connect"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "async-trait",
  "dbboard-config",
@@ -1595,7 +1595,7 @@ dependencies = [
 
 [[package]]
 name = "dbboard-core"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -1608,7 +1608,7 @@ dependencies = [
 
 [[package]]
 name = "dbboard-d1"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "async-trait",
  "dbboard-core",
@@ -1620,7 +1620,7 @@ dependencies = [
 
 [[package]]
 name = "dbboard-desktop"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "dbboard-ai",
  "dbboard-anthropic",
@@ -1643,7 +1643,7 @@ dependencies = [
 
 [[package]]
 name = "dbboard-firestore"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -1661,7 +1661,7 @@ dependencies = [
 
 [[package]]
 name = "dbboard-mcp"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -1684,7 +1684,7 @@ dependencies = [
 
 [[package]]
 name = "dbboard-mongodb"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "async-trait",
  "dbboard-core",
@@ -1697,7 +1697,7 @@ dependencies = [
 
 [[package]]
 name = "dbboard-mysql"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "async-trait",
  "dbboard-core",
@@ -1708,7 +1708,7 @@ dependencies = [
 
 [[package]]
 name = "dbboard-openai"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "async-trait",
  "dbboard-ai",
@@ -1723,7 +1723,7 @@ dependencies = [
 
 [[package]]
 name = "dbboard-postgres"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "async-trait",
  "dbboard-core",
@@ -1739,7 +1739,7 @@ dependencies = [
 
 [[package]]
 name = "dbboard-redis"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "async-trait",
  "dbboard-core",
@@ -1752,7 +1752,7 @@ dependencies = [
 
 [[package]]
 name = "dbboard-server"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "axum",
  "dbboard-config",
@@ -1768,7 +1768,7 @@ dependencies = [
 
 [[package]]
 name = "dbboard-tunnel"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "russh",
  "thiserror 2.0.18",
@@ -1777,7 +1777,7 @@ dependencies = [
 
 [[package]]
 name = "dbboard-turso"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "async-trait",
  "dbboard-core",
@@ -2198,9 +2198,9 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "ecdsa"
-version = "0.17.0"
+version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0681a4fc24c767085329728d8dfba959af91228aa4610cca4f8ce317ba46ae0"
+checksum = "b31635845eb6b8be1cc614f7362b617641f5cac177e88da15cc759461c832d53"
 dependencies = [
  "der 0.8.1",
  "digest 0.11.3",
@@ -2248,9 +2248,9 @@ dependencies = [
 
 [[package]]
 name = "elliptic-curve"
-version = "0.14.1"
+version = "0.14.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9d65aa39b3a5c1c9c1b745c9a019234bb7a21b77abcb4f4d266d706e2d577d65"
+checksum = "900f37e7e18d74a2347389af6cd69e3a30d5cc9e697f40004865679aa75e9c7c"
 dependencies = [
  "base16ct",
  "crypto-bigint",
@@ -5282,9 +5282,9 @@ dependencies = [
 
 [[package]]
 name = "p521"
-version = "0.14.0"
+version = "0.14.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ad64cc32c2dc466317c12ee5853e61f159f9eab1fe7efade0395dc2e7b43449"
+checksum = "8e6634cd83c1e13e476d1ffefb06c9c070ec60c3f556cd6f5191fe495759dc08"
 dependencies = [
  "base16ct",
  "ecdsa",

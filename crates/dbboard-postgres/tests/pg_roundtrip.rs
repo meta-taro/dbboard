@@ -564,3 +564,54 @@ async fn list_databases_includes_the_current_one() {
         .iter()
         .any(|d| d == "template0" || d == "template1"));
 }
+
+/// ADR-0181: only a unique index that is plain — no expression, no `WHERE`,
+/// valid — can key edits on a table without a primary key, so the adapter
+/// has to say which ones are.
+#[tokio::test]
+async fn list_indexes_says_which_indexes_are_plain() {
+    let Some(config) = config_from_env() else {
+        eprintln!("skipping: DBBOARD_PG_URL not set");
+        return;
+    };
+    let adapter = PostgresAdapter::connect(config).await.expect("connect");
+    let table = format!("dbboard_pg_idx_{}", std::process::id());
+    adapter
+        .query(&format!("DROP TABLE IF EXISTS {table}"))
+        .await
+        .expect("pre-drop");
+    for sql in [
+        format!("CREATE TABLE {table} (code TEXT NOT NULL, name TEXT NOT NULL, live BOOLEAN)"),
+        format!("CREATE UNIQUE INDEX {table}_a_plain ON {table} (code)"),
+        format!("CREATE UNIQUE INDEX {table}_b_partial ON {table} (name) WHERE live"),
+        format!("CREATE UNIQUE INDEX {table}_c_expression ON {table} (code, lower(name))"),
+    ] {
+        adapter.query(&sql).await.expect(&sql);
+    }
+    let indexes = adapter
+        .list_indexes(&dbboard_core::TableInfo::qualified("public", &table))
+        .await
+        .expect("list indexes");
+    adapter
+        .query(&format!("DROP TABLE {table}"))
+        .await
+        .expect("drop");
+
+    let plain: Vec<(String, bool)> = indexes
+        .iter()
+        .map(|i| {
+            (
+                i.name.trim_start_matches(&format!("{table}_")).to_string(),
+                i.plain,
+            )
+        })
+        .collect();
+    assert_eq!(
+        plain,
+        vec![
+            ("a_plain".to_string(), true),
+            ("b_partial".to_string(), false),
+            ("c_expression".to_string(), false),
+        ]
+    );
+}

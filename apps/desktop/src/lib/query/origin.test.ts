@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import type { TableInfo } from '$lib/api';
-import { belongsTo, editContextFor, type ResultOrigin } from './origin';
+import type { TableInfo, TableSchema } from '$lib/api';
+import {
+  belongsTo,
+  browseReason,
+  editContextFor,
+  setupFromVerdict,
+  type ResultOrigin,
+} from './origin';
 
 const products: TableInfo = { schema: 'public', name: 'products' };
 const staging: ResultOrigin = { connectionId: 'staging', database: null };
@@ -45,5 +51,48 @@ describe('the edit context', () => {
 
   it('is withheld for a hand-written query', () => {
     expect(editContextFor(staging, 'staging', null, ['id'])).toBeNull();
+  });
+});
+
+describe('a hand-written query (ADR-0180)', () => {
+  const schema = { primary_key: ['id'], columns: [] } as unknown as TableSchema;
+
+  it('is set up for editing when the server finds its table', () => {
+    expect(setupFromVerdict({ verdict: 'editable', table: products, schema, key: ['id'] })).toEqual({
+      table: products,
+      schema,
+      key: ['id'],
+      reason: null,
+    });
+  });
+
+  it('keys its edits on the columns the server chose, not only a primary key (ADR-0181)', () => {
+    const unkeyed = { primary_key: [], columns: [] } as unknown as TableSchema;
+    const setup = setupFromVerdict({ verdict: 'editable', table: products, schema: unkeyed, key: ['sku'] });
+    expect(setup.key).toEqual(['sku']);
+  });
+
+  it('carries the reason the server gave when it is read-only', () => {
+    expect(setupFromVerdict({ verdict: 'read_only', reason: 'several-tables' })).toEqual({
+      table: null,
+      schema: null,
+      key: [],
+      reason: 'several-tables',
+    });
+  });
+
+  it('says it could not check, rather than nothing, when asking failed', () => {
+    expect(setupFromVerdict(null).reason).toBe('not-checked');
+  });
+});
+
+describe('a browse', () => {
+  it('names the missing key as its reason', () => {
+    expect(browseReason(products, [])).toBe('no-primary-key');
+  });
+
+  it('has no reason once its key is known, or before it has a table', () => {
+    expect(browseReason(products, ['id'])).toBeNull();
+    expect(browseReason(null, [])).toBeNull();
   });
 });

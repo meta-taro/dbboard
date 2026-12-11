@@ -298,6 +298,17 @@
       between pages — and no page costs more than the first.
     </p>
 
+    <h3>Edit what you selected, or be told why not</h3>
+    <p>
+      A <code>SELECT</code> you typed yourself takes edits the way an opened
+      table does, as long as each row on screen is exactly one row in one
+      table: no join, no grouping, no computed columns, and the primary key
+      among the columns. A table without a primary key works too when a
+      unique index over columns that cannot be empty keys it. When the rows
+      do not qualify, the grid says which rule they missed instead of quietly
+      refusing a double-click.
+    </p>
+
 
     <section id="archive" hidden>
     <h2>Previous versions</h2>
@@ -422,6 +433,9 @@ claude mcp add dbboard --scope user -- "$HOME/.local/bin/dbboard-mcp"</pre>
       publisher", and macOS Gatekeeper will ask you to confirm opening an app
       from an unidentified developer. Both warnings are expected on every
       release — verify the checksum above, then allow it through.
+      For the same reason, macOS asks once after each update before dbboard
+      may read your saved passwords from the keychain: one prompt, however
+      many connections you have.
     </p>
 
     <section id="roadmap">

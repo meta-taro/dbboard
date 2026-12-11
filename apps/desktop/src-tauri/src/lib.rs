@@ -163,6 +163,8 @@ pub fn run() {
             browse::list_tables,
             browse::list_databases,
             browse::describe_table,
+            browse::edit_verdict,
+            browse::edit_table,
             browse::get_annotations,
             browse::set_table_note,
             browse::set_column_note,

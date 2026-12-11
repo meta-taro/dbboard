@@ -201,6 +201,49 @@ export const describeTable = (
 ): Promise<TableSchema> =>
   invoke('describe_table', { connectionId, schema: schema ?? null, table, database: database ?? null });
 
+// Why the rows of a hand-written query stay read-only (ADR-0180). Each code
+// has an `edit-readonly-<code>` sentence in every catalog.
+export type NotEditable =
+  | 'no-dialect'
+  | 'unparseable'
+  | 'not-one-select'
+  | 'common-table-expression'
+  | 'several-tables'
+  | 'not-a-table'
+  | 'grouped'
+  | 'computed-column'
+  | 'no-primary-key'
+  | 'key-not-selected';
+
+// Whether a hand-written query's rows can be edited: the table they go back
+// to with its schema, or the reason they cannot.
+export type EditVerdict =
+  | { verdict: 'editable'; table: TableInfo; schema: TableSchema; key: string[] }
+  | { verdict: 'read_only'; reason: NotEditable };
+
+// A table's schema and the columns an edit to one of its rows keys on: the
+// primary key, or a unique index over non-null columns standing in for a
+// missing one (ADR-0181). Empty `key` means the rows stay read-only.
+export interface EditTable {
+  schema: TableSchema;
+  key: string[];
+}
+
+export const describeForEdit = (
+  connectionId: string,
+  table: string,
+  schema?: string | null,
+  database?: string | null,
+): Promise<EditTable> =>
+  invoke('edit_table', { connectionId, schema: schema ?? null, table, database: database ?? null });
+
+export const editVerdict = (
+  connectionId: string,
+  sql: string,
+  database?: string | null,
+): Promise<EditVerdict> =>
+  invoke('edit_verdict', { connectionId, sql, database: database ?? null });
+
 export const getAnnotations = (
   connectionId: string,
   table?: string | null,

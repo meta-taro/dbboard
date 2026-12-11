@@ -15503,3 +15503,106 @@ What can be fixed without it is the number of prompts.
 - Keychain Access shows one `dbboard` item where it showed several. Deleting
   that one item deletes every saved password, which is what the single
   service name already promised (ADR-0013).
+
+## ADR-0180 — A hand-written query is editable when its rows are one table's (2026-12-10)
+
+**Status.** Accepted. Extends [ADR-0042](#adr-0042--inline-cell-editing-the-first-write-back-path) from a browse to any statement that can be shown to read one table row for row.
+
+**Context.** Inline editing was decided by *where a result came from*: a
+table opened from the sidebar was editable, and anything typed into the
+editor was not, even `SELECT * FROM customers LIMIT 100`, which returns the
+same rows. The rule was safe, because the rows of an arbitrary statement
+need not map to rows anywhere, but it answered the wrong question. Worse,
+the refusal was silent: a double-click opened the value dialog and nothing
+said the result was read-only, so it was reported as a bug.
+
+**Decision.**
+
+1. **The question is whether the rows can be found, not where they came
+   from.** `dbboard_core::edit_source` parses the statement with the same
+   `sqlparser` crate the read-only check uses (ADR-0046), so no dependency
+   is added. A statement passes only when it is exactly one plain `SELECT`
+   with no `WITH`; one table in `FROM`, written as a name and not a
+   function, subquery, point in time or sample; no join; no `DISTINCT`,
+   `GROUP BY`, `HAVING` or window; and a projection of `*` (with nothing
+   excluded, renamed or replaced) or bare column names. Then the table is
+   described, and every primary-key column must be among the selected ones.
+2. **Doubt is read-only.** The cost of a wrong answer is lopsided: an
+   editable result shown read-only is an inconvenience, a read-only one
+   shown editable writes to rows nobody meant to touch. Hence the narrow
+   projection: an alias or an expression could be proved harmless column by
+   column, but refusing the whole result costs only the convenience.
+   Names are compared exactly as the database reports them. Postgres folds
+   an unquoted identifier to lower case and the check does the same;
+   `SELECT ID` against a key called `id` on MySQL stays read-only.
+3. **Every read-only result says why.** The verdict is either the table
+   with its schema or a reason code (`several-tables`, `grouped`,
+   `key-not-selected`, …), and the grid shows that reason in the user's
+   language. A browse of a keyless table keeps its existing sentence under
+   the same scheme, and a verdict that could not be fetched says so rather
+   than nothing.
+4. **The verdict is asked after the rows are shown.** It never delays a
+   result, and a failure to ask leaves the rows on screen, read-only.
+5. **The MCP server does not expose it.** It answers a question about a
+   grid on a person's screen; an agent that wants to change a row uses
+   `run_write` behind its own gate (ADR-0087).
+6. **A hand-written result is not paged.** It is run as written
+   (ADR-0145); saving an edit re-runs the statement rather than switching
+   to a browse.
+
+**Not in this decision.** Adding a missing primary key to the statement
+behind the scenes, offering a rewritten statement for joins and groups, and
+keying on a unique non-null index where there is no primary key. Each
+widens what counts as editable, so each needs the same proof and gets its
+own record.
+
+## ADR-0181 — A unique index over non-null columns keys edits where there is no primary key (2026-12-11)
+
+**Context.** Edits are saved with an `UPDATE … WHERE` built from the row's
+key columns, and until now only a declared primary key counted
+(ADR-0042, ADR-0180). Plenty of real tables have no primary key and are
+still keyed in practice: a `UNIQUE` constraint on a code or an email, or a
+unique index added later. Those tables were read-only for no reason the
+person could see, since their rows can be told apart.
+
+**Decision.** Where a table has no primary key, the narrowest unique index
+that can stand in for one keys its edits, both for a browsed table and for a
+hand-written query over it. The choice lives in
+`dbboard_core::row_key`, and an index qualifies only when all of these
+hold:
+
+- it is unique;
+- every column in it is declared `NOT NULL` — a unique index lets any number
+  of rows share `NULL`, so a nullable column cannot name one row;
+- it is *plain*: every part is a named column and it covers every row. A
+  partial index (`WHERE …`) leaves the rows outside it unconstrained, and an
+  expression part (`lower(name)`) says nothing about the column it mentions.
+  Postgres also requires the index to be valid, since one left by a failed
+  `CREATE INDEX CONCURRENTLY` enforces nothing.
+
+Among qualifying indexes the fewest columns win, then the first by name, so
+the answer does not depend on the order an engine lists them in. A declared
+primary key always wins.
+
+`IndexInfo` gains `plain`, which each adapter fills from what its engine
+reports: `indpred`, `indexprs` and `indisvalid` on Postgres, the `partial`
+column of `PRAGMA index_list` and a `NULL` name in `PRAGMA index_info` on
+SQLite, libSQL and D1, and a `NULL` column name (a functional key part) on
+MySQL, which has no partial indexes. It defaults to `false`, including for a
+payload from before the field existed: calling an index plain wrongly could
+save an edit to the wrong row, while calling it not plain wrongly only
+leaves a table read-only.
+
+Reading a functional key part on MySQL used to fail the whole index listing,
+because the `NULL` column name was read as text. It is now dropped from the
+index's columns, which also fixes the schema comparison for such tables.
+
+**Consequences.** Indexes are read only for a table without a primary key,
+so a keyed table costs no extra round trip. The read-only reason codes keep
+their names (`no-primary-key`, `key-not-selected`); their sentences now
+mention the unique index. The SQLite `rowid` fallback in `RowIdentity` is
+unchanged and still unused by the grid.
+
+**Not in this decision.** Adding a missing key to a hand-written statement
+behind the scenes, and offering a rewritten statement for joins and groups,
+remain open from ADR-0180.

@@ -12,6 +12,7 @@ mod adapter;
 mod browse;
 mod capabilities;
 mod dump;
+mod edit_source;
 mod error;
 mod history;
 mod limits;
@@ -19,6 +20,7 @@ mod read_only;
 mod restore;
 mod review;
 mod row;
+mod row_key;
 mod schema;
 mod schema_diff;
 mod sort;
@@ -38,6 +40,7 @@ pub use dump::{
     DumpSink, TableFailure, TablePlan, TableTruncation, DEFAULT_BACKUP_WARN_ROWS,
     INSERT_BATCH_ROWS, READ_PAGE_ROWS,
 };
+pub use edit_source::{edit_source, EditSource, NotEditable, Selected};
 pub use error::{DbError, DbResult};
 pub use history::{
     changed_columns, BlameEntry, ChangeKind, Commit, CommitDiff, HistoryReader, RowChange,
@@ -55,6 +58,7 @@ pub use restore::{
 };
 pub use review::{ChangeReview, PendingChange, ReviewError, ReviewRefusal, TableChangeCount};
 pub use row::{Column, QueryResult, Row};
+pub use row_key::row_key;
 pub use schema::{
     resolve_referenced_columns, ColumnInfo, ForeignKey, IndexInfo, TableInfo, TableSchema,
 };

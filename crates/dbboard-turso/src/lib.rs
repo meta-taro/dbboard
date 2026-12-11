@@ -389,11 +389,13 @@ impl DatabaseAdapter for TursoAdapter {
             if origin == "pk" {
                 continue;
             }
-            listed.push((name, unique != 0));
+            // Column 4 is 1 for a partial index (one with a WHERE clause).
+            let partial: i64 = row.get(4).map_err(|e| DbError::Query(e.to_string()))?;
+            listed.push((name, unique != 0, partial == 0));
         }
 
         let mut out = Vec::with_capacity(listed.len());
-        for (name, unique) in listed {
+        for (name, unique, whole) in listed {
             let escaped_index = name.replace('\'', "''");
             let mut cols = self
                 .conn
@@ -401,21 +403,25 @@ impl DatabaseAdapter for TursoAdapter {
                 .await
                 .map_err(|e| DbError::Query(e.to_string()))?;
             let mut columns = Vec::new();
+            let mut plain = whole;
             while let Some(row) = cols
                 .next()
                 .await
                 .map_err(|e| DbError::Query(e.to_string()))?
             {
                 // Column 2 is the column name, NULL for an expression index —
-                // those are skipped rather than guessed at.
-                if let Ok(column) = row.get::<String>(2) {
-                    columns.push(column);
+                // those are skipped rather than guessed at, and the index is
+                // no longer plain (ADR-0181).
+                match row.get::<String>(2) {
+                    Ok(column) => columns.push(column),
+                    Err(_) => plain = false,
                 }
             }
             out.push(IndexInfo {
                 name,
                 columns,
                 unique,
+                plain,
             });
         }
         Ok(out)
@@ -1180,6 +1186,35 @@ mod tests {
         assert_eq!(indexes.len(), 1);
         assert!(indexes[0].unique);
         assert_eq!(indexes[0].columns, vec!["email".to_string()]);
+    }
+
+    #[tokio::test]
+    async fn list_indexes_says_which_indexes_are_plain() {
+        // Only a plain index can key edits (ADR-0181): a partial one leaves
+        // rows outside it unconstrained, and an expression part has no column.
+        let adapter = TursoAdapter::connect_local(":memory:").await.unwrap();
+        for sql in [
+            "CREATE TABLE t (code TEXT NOT NULL, name TEXT NOT NULL, live INTEGER)",
+            "CREATE UNIQUE INDEX a_plain ON t (code)",
+            "CREATE UNIQUE INDEX b_partial ON t (name) WHERE live = 1",
+            "CREATE UNIQUE INDEX c_expression ON t (code, lower(name))",
+        ] {
+            adapter.query(sql).await.unwrap();
+        }
+        let mut indexes = adapter
+            .list_indexes(&TableInfo::unqualified("t"))
+            .await
+            .unwrap();
+        indexes.sort_by(|a, b| a.name.cmp(&b.name));
+        let plain: Vec<(&str, bool)> = indexes.iter().map(|i| (i.name.as_str(), i.plain)).collect();
+        assert_eq!(
+            plain,
+            vec![
+                ("a_plain", true),
+                ("b_partial", false),
+                ("c_expression", false)
+            ]
+        );
     }
 
     #[tokio::test]

@@ -44,7 +44,11 @@ the editor runs in that database; the label next to *Run* says which.
 
 **Someone needs one value fixed, without writing an `UPDATE`.** Open the
 table, double-click the cell, type, and *Save changes*. The edit is keyed on
-the primary key, so a table without one stays read-only instead of guessing.
+the primary key, or where there is none, on a unique index over columns that
+cannot be empty. A table with neither stays read-only instead of guessing.
+The same goes for a query you typed: `SELECT * FROM customers WHERE …` is
+editable when its rows are one table's and the key is among the columns. When
+they are not (a join, a `GROUP BY`, a computed column) the grid says why.
 
 ## Try it
 
@@ -79,7 +83,11 @@ you can copy as TSV or CSV or save to a file, and recent queries are kept in tha
 connection's history.
 
 **Change a row.** *Select top 100* from the table's menu opens an editable
-grid. Edits stay pending, highlighted, until you save or discard them.
+grid, and so does a `SELECT` you wrote yourself, as long as its rows come
+from one table with its key (the primary key, or a unique index standing in
+for one). Edits stay pending, highlighted, until
+you save or discard them. A result that cannot take edits says why above the
+grid.
 
 ![A products table with one edited stock value waiting to be saved](docs/screenshots/edit-rows.png)
 
@@ -123,7 +131,10 @@ release ships a `SHA256SUMS.txt`; verify your download before running it.
 The binaries are **not code-signed**, and will not be — a certificate is a
 recurring purchase this project does not make ([ADR-0106](docs/decisions.md)).
 Windows SmartScreen / macOS Gatekeeper therefore warn on first launch, on
-every release. The checksum is what you verify instead.
+every release. The checksum is what you verify instead. For the same reason,
+macOS asks once after each update before dbboard may read your saved
+passwords from the keychain. Since v0.27 that is one prompt, not one per
+saved password ([ADR-0179](docs/decisions.md)).
 
 ## Goals
 

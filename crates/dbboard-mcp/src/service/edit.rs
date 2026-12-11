@@ -1,0 +1,111 @@
+//! Whether the rows of a hand-written query can be edited in the window
+//! (ADR-0180).
+//!
+//! A child of `service` so it shares the adapter cache. The reading of the
+//! statement is `dbboard_core::edit_source`; this adds what only a live
+//! connection knows: the dialect, and the columns that name one row of the
+//! table — its primary key, or a unique index standing in for a missing one
+//! (`dbboard_core::row_key`, ADR-0181). **The MCP
+//! server exposes none of this.** It answers a question about a grid on a
+//! person's screen, and an agent edits through `run_write` instead.
+
+use dbboard_core::{
+    dialect_for_adapter_id, edit_source, row_key, DatabaseAdapter, NotEditable, TableInfo,
+    TableSchema,
+};
+use serde::Serialize;
+
+use super::{McpService, ServiceError};
+use crate::target::Target;
+
+/// The answer for one statement: the table its rows go back to, with that
+/// table's schema and the columns to key its edits on, or why they cannot.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "verdict", rename_all = "snake_case")]
+pub enum EditVerdict {
+    Editable {
+        table: TableInfo,
+        schema: TableSchema,
+        key: Vec<String>,
+    },
+    ReadOnly {
+        reason: NotEditable,
+    },
+}
+
+impl McpService {
+    /// Read `sql` and say whether the rows it returned can be written back.
+    ///
+    /// # Errors
+    ///
+    /// [`ServiceError`] when the connection cannot be reached or the table
+    /// cannot be described. A statement that simply is not editable is an
+    /// [`EditVerdict::ReadOnly`], not an error.
+    pub async fn edit_verdict<'t>(
+        &self,
+        target: impl Into<Target<'t>>,
+        sql: &str,
+    ) -> Result<EditVerdict, ServiceError> {
+        let adapter = self.adapter_for_target(target.into()).await?;
+        let read_only = |reason| Ok(EditVerdict::ReadOnly { reason });
+        let Some(dialect) = dialect_for_adapter_id(adapter.id()) else {
+            return read_only(NotEditable::NoDialect);
+        };
+        let source = match edit_source(sql, dialect) {
+            Ok(source) => source,
+            Err(reason) => return read_only(reason),
+        };
+        if !adapter.capabilities().has_describe_table {
+            return read_only(NotEditable::NoPrimaryKey);
+        }
+        let EditTable { schema, key } = edit_table(adapter.as_ref(), &source.table).await?;
+        match source.check_key(&key) {
+            Ok(()) => Ok(EditVerdict::Editable {
+                table: source.table,
+                schema,
+                key,
+            }),
+            Err(reason) => read_only(reason),
+        }
+    }
+
+    /// A table's schema and the columns an edit to one of its rows keys on:
+    /// what a browse needs before its grid takes edits. Empty `key` means
+    /// the rows stay read-only.
+    ///
+    /// # Errors
+    ///
+    /// [`ServiceError`] when the connection cannot be reached, or the table
+    /// or its indexes cannot be read.
+    pub async fn edit_table<'t>(
+        &self,
+        target: impl Into<Target<'t>>,
+        table: &TableInfo,
+    ) -> Result<EditTable, ServiceError> {
+        let adapter = self.adapter_for_target(target.into()).await?;
+        edit_table(adapter.as_ref(), table).await
+    }
+}
+
+/// A table's schema, with the columns that name one of its rows.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct EditTable {
+    pub schema: TableSchema,
+    pub key: Vec<String>,
+}
+
+/// Indexes are read only when the table has no primary key, and only from an
+/// adapter that lists them; one that cannot leaves such a table read-only.
+async fn edit_table(
+    adapter: &dyn DatabaseAdapter,
+    table: &TableInfo,
+) -> Result<EditTable, ServiceError> {
+    let schema = adapter.describe_table(table).await?;
+    let indexes = if schema.primary_key.is_empty() && adapter.capabilities().has_list_indexes {
+        adapter.list_indexes(table).await?
+    } else {
+        Vec::new()
+    };
+    let key = row_key(&schema, &indexes);
+    Ok(EditTable { schema, key })
+}

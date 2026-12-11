@@ -166,9 +166,14 @@ const FOREIGN_KEYS_SQL: &str = "SELECT con.conname::TEXT, \
 ///
 /// Expression indexes have no `pg_attribute` row for that position, so the
 /// join drops those parts rather than inventing a column name.
+///
+/// The fourth column says whether the index is plain (ADR-0181): no
+/// expression part, no `WHERE` clause, and valid. An index left invalid by a
+/// failed `CREATE INDEX CONCURRENTLY` enforces nothing, so it is not plain.
 const INDEXES_SQL: &str = "SELECT i.relname::TEXT, \
      ix.indisunique, \
-     att.attname::TEXT \
+     att.attname::TEXT, \
+     (ix.indpred IS NULL AND ix.indexprs IS NULL AND ix.indisvalid) \
      FROM pg_catalog.pg_index ix \
      JOIN pg_catalog.pg_class i ON i.oid = ix.indexrelid \
      JOIN pg_catalog.pg_class t ON t.oid = ix.indrelid \
@@ -715,6 +720,7 @@ impl DatabaseAdapter for PostgresAdapter {
                     name: row.try_get(0).map_err(|e| classify_error(&e))?,
                     unique: row.try_get(1).map_err(|e| classify_error(&e))?,
                     column: row.try_get(2).map_err(|e| classify_error(&e))?,
+                    plain: row.try_get(3).map_err(|e| classify_error(&e))?,
                 })
             })
             .collect::<DbResult<Vec<_>>>()?;
@@ -1199,6 +1205,7 @@ struct IndexRow {
     name: String,
     unique: bool,
     column: String,
+    plain: bool,
 }
 
 /// Fold [`INDEXES_SQL`] rows into one [`IndexInfo`] per index.
@@ -1219,6 +1226,7 @@ fn assemble_indexes(rows: Vec<IndexRow>) -> Vec<IndexInfo> {
                 name: r.name,
                 columns: vec![r.column],
                 unique: r.unique,
+                plain: r.plain,
             });
         }
     }
@@ -1572,16 +1580,19 @@ mod tests {
                 name: "i".into(),
                 unique: false,
                 column: "b".into(),
+                plain: true,
             },
             IndexRow {
                 name: "i".into(),
                 unique: false,
                 column: "a".into(),
+                plain: true,
             },
             IndexRow {
                 name: "j".into(),
                 unique: true,
                 column: "email".into(),
+                plain: false,
             },
         ]);
         assert_eq!(indexes.len(), 2);
@@ -1589,6 +1600,16 @@ mod tests {
         assert_eq!(indexes[0].columns, vec!["b".to_string(), "a".to_string()]);
         assert!(!indexes[0].unique);
         assert!(indexes[1].unique);
+        assert!(indexes[0].plain);
+        assert!(!indexes[1].plain);
+    }
+
+    #[test]
+    fn indexes_sql_says_whether_an_index_is_plain() {
+        // Only a plain unique index can key edits (ADR-0181).
+        for part in ["ix.indpred IS NULL", "ix.indexprs IS NULL", "ix.indisvalid"] {
+            assert!(super::INDEXES_SQL.contains(part), "missing {part}");
+        }
     }
 
     #[test]

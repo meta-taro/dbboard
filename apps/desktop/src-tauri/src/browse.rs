@@ -8,8 +8,8 @@
 
 use dbboard_core::{CellValue, RowKey, SchemaDiff, TableInfo, TableSchema, UpdatePlan, Value};
 use dbboard_mcp::service::{
-    AnnotationsView, ConnectionView, DatabaseListing, QueryOutput, RelationshipView,
-    SchemaSearchView,
+    AnnotationsView, ConnectionView, DatabaseListing, EditTable, EditVerdict, QueryOutput,
+    RelationshipView, SchemaSearchView,
 };
 use dbboard_mcp::target::Target;
 
@@ -82,6 +82,44 @@ pub(crate) async fn describe_table(
             schema.as_deref(),
             &table,
         )
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// A table's schema and the columns an edit to one of its rows keys on
+/// (ADR-0181): what a browse asks for before its grid takes edits.
+#[tauri::command]
+pub(crate) async fn edit_table(
+    state: tauri::State<'_, AppState>,
+    connection_id: String,
+    database: Option<String>,
+    schema: Option<String>,
+    table: String,
+) -> Result<EditTable, String> {
+    let table = match schema {
+        Some(s) if !s.is_empty() => TableInfo::qualified(s, table),
+        _ => TableInfo::unqualified(table),
+    };
+    state
+        .service
+        .edit_table(Target::new(&connection_id, database.as_deref()), &table)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Whether the rows a hand-written query returned can be edited, and if so
+/// which table they go back to (ADR-0180). Asked after the rows are on
+/// screen, so a slow or failed answer never holds the result back.
+#[tauri::command]
+pub(crate) async fn edit_verdict(
+    state: tauri::State<'_, AppState>,
+    connection_id: String,
+    database: Option<String>,
+    sql: String,
+) -> Result<EditVerdict, String> {
+    state
+        .service
+        .edit_verdict(Target::new(&connection_id, database.as_deref()), &sql)
         .await
         .map_err(|e| e.to_string())
 }
