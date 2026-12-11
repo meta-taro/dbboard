@@ -44,7 +44,8 @@ the editor runs in that database; the label next to *Run* says which.
 
 **Someone needs one value fixed, without writing an `UPDATE`.** Open the
 table, double-click the cell, type, and *Save changes*. The edit is keyed on
-the primary key, so a table without one stays read-only instead of guessing.
+the primary key, or where there is none, on a unique index over columns that
+cannot be empty. A table with neither stays read-only instead of guessing.
 The same goes for a query you typed: `SELECT * FROM customers WHERE …` is
 editable when its rows are one table's and the key is among the columns. When
 they are not (a join, a `GROUP BY`, a computed column) the grid says why.
@@ -83,7 +84,8 @@ connection's history.
 
 **Change a row.** *Select top 100* from the table's menu opens an editable
 grid, and so does a `SELECT` you wrote yourself, as long as its rows come
-from one table with their primary key. Edits stay pending, highlighted, until
+from one table with its key (the primary key, or a unique index standing in
+for one). Edits stay pending, highlighted, until
 you save or discard them. A result that cannot take edits says why above the
 grid.
 

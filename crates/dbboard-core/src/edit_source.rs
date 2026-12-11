@@ -44,9 +44,12 @@ pub enum NotEditable {
     Grouped,
     /// A column that is computed or renamed, so it has no column to write to.
     ComputedColumn,
-    /// The table declares no primary key, so no `WHERE` can name one row.
+    /// The table declares no primary key, and has no unique index over
+    /// non-null columns to stand in for one (ADR-0181), so no `WHERE` can
+    /// name one row. The code keeps its name from before indexes counted.
     NoPrimaryKey,
-    /// The primary key is not among the selected columns.
+    /// The columns that name a row — the primary key, or the unique index
+    /// standing in for it — are not all among the selected columns.
     KeyNotSelected,
 }
 
@@ -67,8 +70,9 @@ pub struct EditSource {
 }
 
 impl EditSource {
-    /// Whether every primary-key column is among the selected ones, which is
-    /// what lets each row on screen be written back to exactly one row.
+    /// Whether every column of the row key (`crate::row_key`) is among the
+    /// selected ones, which is what lets each row on screen be written back
+    /// to exactly one row.
     ///
     /// # Errors
     ///

@@ -93,6 +93,18 @@ pub struct IndexInfo {
     /// is good for, so it is preserved rather than sorted.
     pub columns: Vec<String>,
     pub unique: bool,
+    /// Every part is a named column and the index covers every row: no
+    /// expression and no `WHERE` clause. Only a unique index that is plain
+    /// can stand in for a missing primary key (ADR-0181), since a partial one
+    /// leaves rows outside it unconstrained and an expression part has no
+    /// column to key on.
+    ///
+    /// `false` when the adapter cannot tell, including payloads from before
+    /// the field existed: an index wrongly called plain could save an edit to
+    /// the wrong row, while one wrongly called not plain only leaves a table
+    /// read-only.
+    #[serde(default)]
+    pub plain: bool,
 }
 
 /// One foreign-key constraint on a table, returned by

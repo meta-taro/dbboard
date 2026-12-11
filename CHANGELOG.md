@@ -18,6 +18,10 @@ public API is the HTTP contract in
   them. The statement is read with the SQL parser dbboard already uses for
   its read-only check, and anything it cannot prove stays read-only
   (ADR-0180).
+- **A table without a primary key can be edited when a unique index keys
+  it**: one over columns that cannot be `NULL`, with no `WHERE` clause and
+  no expression. The narrowest such index is used, both for a table opened
+  from the sidebar and for a hand-written `SELECT` over it (ADR-0181).
 
 ### Changed
 
@@ -26,6 +30,16 @@ public API is the HTTP contract in
   dbboard could not check. Before, only a browsed table without a key said
   anything, and a refused double-click on any other result looked like a
   bug.
+- **Index listings say whether each index is plain** — no expression part,
+  no `WHERE` clause — so a schema read tells a usable key from an index that
+  only looks like one (ADR-0181).
+
+### Fixed
+
+- **A MySQL table with an expression index no longer fails to list its
+  indexes.** The expression part has no column name, and reading it as text
+  stopped the whole listing, which also broke the schema comparison for that
+  table. The part is now left out of the index's columns.
 
 ## [0.27.0] — 2026-12-09 — One keychain prompt per update on Mac
 

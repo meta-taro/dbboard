@@ -5,7 +5,7 @@
   import {
     runReadQuery,
     browsePage,
-    describeTable,
+    describeForEdit,
     editVerdict,
     configPath,
     type QueryOutput,
@@ -233,8 +233,8 @@
         // A failed schema read just leaves the table read-only (empty PK); the
         // rows still show. Never let it mask a successful query.
         try {
-          const schema = await describeTable(connId, table.name, table.schema, database);
-          editPk = schema.primary_key;
+          const { schema, key } = await describeForEdit(connId, table.name, table.schema, database);
+          editPk = key;
           editEnums = enumColumns(schema.columns);
         } catch {
           editPk = [];
@@ -265,7 +265,7 @@
     if (resultOrigin !== origin) return;
     const setup = setupFromVerdict(verdict);
     editTable = setup.table;
-    editPk = setup.schema?.primary_key ?? [];
+    editPk = setup.key;
     editEnums = setup.schema ? enumColumns(setup.schema.columns) : {};
     handReason = setup.reason;
   }
@@ -314,8 +314,8 @@
       // A failed schema read just leaves the table read-only (empty PK); the
       // rows still show. Never let it mask a successful read.
       try {
-        const schema = await describeTable(connId, table.name, table.schema, origin.database);
-        editPk = schema.primary_key;
+        const { schema, key } = await describeForEdit(connId, table.name, table.schema, origin.database);
+        editPk = key;
         editEnums = enumColumns(schema.columns);
       } catch {
         editPk = [];

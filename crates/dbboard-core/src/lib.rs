@@ -20,6 +20,7 @@ mod read_only;
 mod restore;
 mod review;
 mod row;
+mod row_key;
 mod schema;
 mod schema_diff;
 mod sort;
@@ -57,6 +58,7 @@ pub use restore::{
 };
 pub use review::{ChangeReview, PendingChange, ReviewError, ReviewRefusal, TableChangeCount};
 pub use row::{Column, QueryResult, Row};
+pub use row_key::row_key;
 pub use schema::{
     resolve_referenced_columns, ColumnInfo, ForeignKey, IndexInfo, TableInfo, TableSchema,
 };

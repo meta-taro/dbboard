@@ -303,8 +303,10 @@
       A <code>SELECT</code> you typed yourself takes edits the way an opened
       table does, as long as each row on screen is exactly one row in one
       table: no join, no grouping, no computed columns, and the primary key
-      among the columns. When it is not, the grid says which of those it was
-      instead of quietly refusing a double-click.
+      among the columns. A table without a primary key works too when a
+      unique index over columns that cannot be empty keys it. When the rows
+      do not qualify, the grid says which rule they missed instead of quietly
+      refusing a double-click.
     </p>
 
 

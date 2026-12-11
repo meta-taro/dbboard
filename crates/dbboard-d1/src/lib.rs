@@ -282,16 +282,17 @@ impl DatabaseAdapter for D1Adapter {
         let listed = envelope_to_index_list(envelope)?;
 
         let mut out = Vec::with_capacity(listed.len());
-        for (name, unique) in listed {
+        for (name, unique, whole) in listed {
             let escaped_index = name.replace('\'', "''");
             let envelope = self
                 .post_raw(&format!("PRAGMA index_info('{escaped_index}')"))
                 .await?;
-            let columns = envelope_to_index_columns(envelope)?;
+            let (columns, all_columns) = envelope_to_index_columns(envelope)?;
             out.push(IndexInfo {
                 name,
                 columns,
                 unique,
+                plain: whole && all_columns,
             });
         }
         Ok(out)
@@ -565,7 +566,10 @@ struct RawFk {
 /// an empty result (a table without foreign keys) yields no rows.
 /// Decode `PRAGMA index_list` into (name, unique) pairs, dropping the
 /// primary key's implicit index.
-fn envelope_to_index_list(envelope: D1Envelope) -> DbResult<Vec<(String, bool)>> {
+/// Each entry is (name, unique, whole): `whole` is false for a partial index
+/// (one with a `WHERE` clause), and also when the engine does not say, since
+/// only a whole index may key edits (ADR-0181).
+fn envelope_to_index_list(envelope: D1Envelope) -> DbResult<Vec<(String, bool, bool)>> {
     let result = envelope_to_query_result(envelope)?;
     let position = |field: &str| -> DbResult<usize> {
         result
@@ -581,6 +585,7 @@ fn envelope_to_index_list(envelope: D1Envelope) -> DbResult<Vec<(String, bool)>>
     let name_at = position("name")?;
     let unique_at = position("unique")?;
     let origin_at = position("origin")?;
+    let partial_at = position("partial").ok();
 
     let mut out = Vec::with_capacity(result.rows.len());
     for row in &result.rows {
@@ -595,15 +600,17 @@ fn envelope_to_index_list(envelope: D1Envelope) -> DbResult<Vec<(String, bool)>>
             ));
         };
         let unique = matches!(row.get(unique_at), Some(Value::Integer(n)) if *n != 0);
-        out.push((name.clone(), unique));
+        let whole = partial_at.is_some_and(|at| matches!(row.get(at), Some(Value::Integer(0))));
+        out.push((name.clone(), unique, whole));
     }
     Ok(out)
 }
 
 /// Decode `PRAGMA index_info` into the index's column names, in index order.
 /// A NULL name is an expression index part and is skipped rather than guessed
-/// at.
-fn envelope_to_index_columns(envelope: D1Envelope) -> DbResult<Vec<String>> {
+/// at; the second value is false when that happened, so the index is not
+/// plain (ADR-0181).
+fn envelope_to_index_columns(envelope: D1Envelope) -> DbResult<(Vec<String>, bool)> {
     let result = envelope_to_query_result(envelope)?;
     let name_at = result
         .columns
@@ -612,14 +619,16 @@ fn envelope_to_index_columns(envelope: D1Envelope) -> DbResult<Vec<String>> {
         .ok_or_else(|| {
             DbError::Schema("PRAGMA index_info result is missing the 'name' column".into())
         })?;
-    Ok(result
+    let columns: Vec<String> = result
         .rows
         .iter()
         .filter_map(|row| match row.get(name_at) {
             Some(Value::Text(s)) => Some(s.clone()),
             _ => None,
         })
-        .collect())
+        .collect();
+    let all_columns = columns.len() == result.rows.len();
+    Ok((columns, all_columns))
 }
 
 fn envelope_to_raw_fks(envelope: D1Envelope) -> DbResult<Vec<RawFk>> {
@@ -887,7 +896,7 @@ mod tests {
             ]),
         );
         let listed = envelope_to_index_list(envelope).expect("decodes");
-        assert_eq!(listed, vec![("t_email_idx".to_string(), false)]);
+        assert_eq!(listed, vec![("t_email_idx".to_string(), false, true)]);
     }
 
     #[test]
@@ -899,7 +908,30 @@ mod tests {
             &json!([[0, "sqlite_autoindex_t_2", 1, "u", 0]]),
         );
         let listed = envelope_to_index_list(envelope).expect("decodes");
-        assert_eq!(listed, vec![("sqlite_autoindex_t_2".to_string(), true)]);
+        assert_eq!(
+            listed,
+            vec![("sqlite_autoindex_t_2".to_string(), true, true)]
+        );
+    }
+
+    #[test]
+    fn index_list_says_a_partial_index_is_not_whole() {
+        // A partial index leaves the rows outside its WHERE unconstrained, so
+        // it cannot key edits (ADR-0181). An engine that does not report the
+        // column counts as partial: unknown is no.
+        let envelope = pragma(
+            &["seq", "name", "unique", "origin", "partial"],
+            &json!([[0, "u_live", 1, "c", 1]]),
+        );
+        let listed = envelope_to_index_list(envelope).expect("decodes");
+        assert_eq!(listed, vec![("u_live".to_string(), true, false)]);
+
+        let envelope = pragma(
+            &["seq", "name", "unique", "origin"],
+            &json!([[0, "u_old", 1, "c"]]),
+        );
+        let listed = envelope_to_index_list(envelope).expect("decodes");
+        assert_eq!(listed, vec![("u_old".to_string(), true, false)]);
     }
 
     #[test]
@@ -910,7 +942,7 @@ mod tests {
         );
         let columns = envelope_to_index_columns(envelope).expect("decodes");
         // (b, a) as reported — the order is what the index is for.
-        assert_eq!(columns, vec!["b".to_string(), "a".to_string()]);
+        assert_eq!(columns, (vec!["b".to_string(), "a".to_string()], true));
     }
 
     #[test]
@@ -922,7 +954,8 @@ mod tests {
             &json!([[0, -2, null], [1, 1, "a"]]),
         );
         let columns = envelope_to_index_columns(envelope).expect("decodes");
-        assert_eq!(columns, vec!["a".to_string()]);
+        // …and the index is no longer plain, so it cannot key edits.
+        assert_eq!(columns, (vec!["a".to_string()], false));
     }
 
     #[test]
