@@ -15606,3 +15606,52 @@ unchanged and still unused by the grid.
 **Not in this decision.** Adding a missing key to a hand-written statement
 behind the scenes, and offering a rewritten statement for joins and groups,
 remain open from ADR-0180.
+
+## ADR-0182 — A person can write from the editor, after confirming (2026-12-14)
+
+**Context.** Every statement typed into the desktop editor ran read-only.
+The only desktop writes were the grid's cell edits (ADR-0042, ADR-0180,
+ADR-0181) and restore. Meanwhile an agent holding `run_write` on a
+connection with `mcp_write = true` could run the same `UPDATE` the person
+had just been refused, so the person at the window could do less than the
+agent. The write policy's own refusal already told agents to use "the
+desktop app's SQL editor" for `DROP`, `TRUNCATE` and privilege changes,
+which that editor did not do; and ADR-0177 said the editor was not
+read-only, which was not true either.
+
+**Decision.** The editor's Run first asks the backend what the statement is
+(`classify_editor_statement`), against the dialect of the connection it
+would run on:
+
+- a single read-only statement, or any statement on an engine with no SQL
+  dialect, runs on the read path exactly as before;
+- a write opens a confirmation naming the connection (with its colour and
+  tag) and database, showing the statement, and saying what it does:
+  changes rows (`data`), changes the shape (`schema`), or cannot be undone
+  (`irreversible`: `DROP`, `TRUNCATE`, privilege and principal changes —
+  the statements `run_write` closes permanently). The irreversible kind
+  also needs a box ticked before Run is enabled;
+- anything else the write policy refuses (a batch, transaction control,
+  text that is not one statement) is refused with its reason.
+
+Cancel is the default: it has focus, and Esc or a click outside cancels.
+On Run, `run_editor_write` classifies the statement again rather than
+trusting the dialog, refuses a read, and executes it. The reported row
+count replaces the grid.
+
+**Why a person may do more than an agent.** The closed list exists because
+an agent cannot be asked; a person is asked every time, sees the target,
+and ticks a box for what cannot be undone. `mcp_write` does not gate this
+path: it is a switch about agents.
+
+**Agents.** Nothing here is reachable through MCP. The dialog carries
+`data-agent-refuse`, so the agent cursor can point at it but never press
+Run; and the `run_query` UI command still runs the editor on the read path
+only, so an agent that typed a write into the editor gets the read-only
+refusal and has to ask the person.
+
+**Consequences.** ADR-0177's line that the editor "is not read-only" is now
+true for the Run button, though not for `run_query`. Writes are not
+recorded in the agent activity log, which records agents. No per-connection
+opt-in is added: the confirmation names the connection every time, and a
+second switch would be one more thing to set before fixing a value.

@@ -296,6 +296,35 @@ export const runReadQuery = (
 ): Promise<QueryOutput> =>
   invoke('run_read_query', { connectionId, sql, maxRows: maxRows ?? null, database: database ?? null });
 
+// How the editor treats a typed statement (ADR-0182): run it read-only as
+// before, ask before running a write, or refuse it. Touches no data.
+export type WriteEffect = 'data' | 'schema' | 'irreversible';
+export type EditorStatement =
+  | { kind: 'read' }
+  | { kind: 'write'; effect: WriteEffect }
+  | { kind: 'refused'; reason: string };
+
+export interface WriteOutput {
+  statement: string;
+  rows_affected: number;
+}
+
+export const classifyEditorStatement = (
+  connectionId: string,
+  sql: string,
+  database?: string | null,
+): Promise<EditorStatement> =>
+  invoke('classify_editor_statement', { connectionId, sql, database: database ?? null });
+
+// Run a write the person confirmed. The backend reads the statement again
+// rather than trusting the answer the dialog was built from.
+export const runEditorWrite = (
+  connectionId: string,
+  sql: string,
+  database?: string | null,
+): Promise<WriteOutput> =>
+  invoke('run_editor_write', { connectionId, sql, database: database ?? null });
+
 // Read one keyset page of a table (ADR-0145). Separate from `runReadQuery`
 // because this one lets the backend *build* the statement, which is what
 // makes paging safe: there is no author whose LIMIT it could contradict.

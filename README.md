@@ -50,6 +50,13 @@ The same goes for a query you typed: `SELECT * FROM customers WHERE …` is
 editable when its rows are one table's and the key is among the columns. When
 they are not (a join, a `GROUP BY`, a computed column) the grid says why.
 
+**Sometimes the fix is a statement.** Type the `UPDATE`, `INSERT` or
+`ALTER` into the editor and press *Run*: a confirmation names the
+connection (with its colour and tag) and says whether the statement changes
+rows, changes the shape of the database, or cannot be undone. `DROP`,
+`TRUNCATE` and privilege changes, which an agent can never run, need a box
+ticked as well. An agent can point at that confirmation but not press it.
+
 ## Try it
 
 1. Download the installer for your machine from the
