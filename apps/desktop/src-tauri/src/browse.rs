@@ -8,8 +8,8 @@
 
 use dbboard_core::{CellValue, RowKey, SchemaDiff, TableInfo, TableSchema, UpdatePlan, Value};
 use dbboard_mcp::service::{
-    AnnotationsView, ConnectionView, DatabaseListing, EditTable, EditVerdict, QueryOutput,
-    RelationshipView, SchemaSearchView,
+    AnnotationsView, ConnectionView, DatabaseListing, EditTable, EditVerdict, EditorStatement,
+    QueryOutput, RelationshipView, SchemaSearchView, WriteOutput,
 };
 use dbboard_mcp::target::Target;
 
@@ -257,6 +257,40 @@ pub(crate) async fn run_read_query(
             &sql,
             max_rows,
         )
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Say whether a statement typed into the editor reads, writes, or is
+/// refused (ADR-0182), so the window can ask before a write runs. Touches
+/// no data.
+#[tauri::command]
+pub(crate) async fn classify_editor_statement(
+    state: tauri::State<'_, AppState>,
+    connection_id: String,
+    database: Option<String>,
+    sql: String,
+) -> Result<EditorStatement, String> {
+    state
+        .service
+        .classify_editor_statement(Target::new(&connection_id, database.as_deref()), &sql)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Run a write the person confirmed in the editor (ADR-0182). The service
+/// reads the statement again rather than trusting the window's earlier
+/// answer.
+#[tauri::command]
+pub(crate) async fn run_editor_write(
+    state: tauri::State<'_, AppState>,
+    connection_id: String,
+    database: Option<String>,
+    sql: String,
+) -> Result<WriteOutput, String> {
+    state
+        .service
+        .run_editor_write(Target::new(&connection_id, database.as_deref()), &sql)
         .await
         .map_err(|e| e.to_string())
 }
