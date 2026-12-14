@@ -62,6 +62,7 @@ fn activity_rows(rows: usize) -> Outcome {
 
 mod activity;
 mod edit;
+mod editor_write;
 mod history;
 mod review;
 use dbboard_core::{
@@ -74,6 +75,7 @@ use dbboard_core::{
     WritePolicyViolation, WriteStatement,
 };
 pub use edit::{EditTable, EditVerdict};
+pub use editor_write::{EditorStatement, WriteEffect};
 pub use history::{CommitLogView, DEFAULT_COMMIT_LIMIT, DEFAULT_ROW_VERSIONS, MAX_COMMIT_LIMIT};
 pub use review::{PendingView, ReviewAnswer};
 use serde::Serialize;
@@ -524,6 +526,12 @@ pub enum ServiceError {
     /// can be built for it. Desktop write path only.
     #[error("adapter {0:?} has no known SQL dialect for editing")]
     NotEditable(String),
+
+    /// A statement sent to the editor's write path is one it does not run:
+    /// a read, or something no confirmation makes safe (ADR-0182). Desktop
+    /// write path only.
+    #[error("not run as a write from the editor: {0}")]
+    EditorWriteRefused(String),
 
     /// The connection's adapter has no SQL dialect, so no keyset page can
     /// be assembled for it. A document store browses through its own
@@ -3389,6 +3397,99 @@ path = ":memory:"
                 .count();
             assert_eq!(edited_count, 1, "{sql}: {values:?}");
         }
+    }
+
+    // ---- editor writes (ADR-0182) -----------------------------------------
+
+    #[tokio::test]
+    async fn the_editor_sorts_a_statement_into_read_write_or_refused() {
+        let fx = seeded_turso_fixture().await;
+        let cases = [
+            ("SELECT * FROM items", EditorStatement::Read),
+            (
+                "UPDATE items SET name = 'x' WHERE id = 1",
+                EditorStatement::Write {
+                    effect: WriteEffect::Data,
+                },
+            ),
+            (
+                "CREATE TABLE extra (id INTEGER)",
+                EditorStatement::Write {
+                    effect: WriteEffect::Schema,
+                },
+            ),
+            (
+                "DROP TABLE items",
+                EditorStatement::Write {
+                    effect: WriteEffect::Irreversible,
+                },
+            ),
+        ];
+        for (sql, expected) in cases {
+            let got = fx
+                .service
+                .classify_editor_statement("mem", sql)
+                .await
+                .expect("classify");
+            assert_eq!(got, expected, "{sql}");
+        }
+        let batch = fx
+            .service
+            .classify_editor_statement(
+                "mem",
+                "UPDATE items SET name = 'a'; UPDATE items SET name = 'b'",
+            )
+            .await
+            .expect("classify");
+        assert!(
+            matches!(batch, EditorStatement::Refused { .. }),
+            "{batch:?}"
+        );
+    }
+
+    /// The person is asked every time, so `mcp_write` (an agent's switch)
+    /// does not gate this: the fixture leaves it off.
+    #[tokio::test]
+    async fn a_confirmed_editor_write_runs_without_the_agents_switch() {
+        let fx = seeded_turso_fixture().await;
+        let out = fx
+            .service
+            .run_editor_write("mem", "UPDATE items SET name = 'typed' WHERE id = 4")
+            .await
+            .expect("write");
+        assert_eq!(out.rows_affected, 1);
+        assert_eq!(out.statement, "data");
+        assert_eq!(name_of(&fx, 4).await, Some(Value::Text("typed".to_owned())));
+    }
+
+    #[tokio::test]
+    async fn the_editor_write_path_reads_the_statement_again_and_refuses_a_read() {
+        let fx = seeded_turso_fixture().await;
+        let err = fx
+            .service
+            .run_editor_write("mem", "SELECT * FROM items")
+            .await
+            .expect_err("a read is not a write");
+        assert!(
+            matches!(err, ServiceError::EditorWriteRefused(_)),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_person_may_drop_what_an_agent_never_can() {
+        let fx = seeded_turso_fixture().await;
+        let out = fx
+            .service
+            .run_editor_write("mem", "DROP TABLE items")
+            .await
+            .expect("drop");
+        assert_eq!(out.statement, "irreversible");
+        assert!(fx
+            .service
+            .run_read_query("mem", "SELECT * FROM items", None)
+            .await
+            .is_err());
     }
 
     #[tokio::test]

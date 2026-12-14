@@ -4,12 +4,15 @@
   import { uiCommands } from '$lib/ui-command/bus';
   import {
     runReadQuery,
+    classifyEditorStatement,
+    runEditorWrite,
     browsePage,
     describeForEdit,
     editVerdict,
     configPath,
     type QueryOutput,
     type TableInfo,
+    type WriteEffect,
   } from '$lib/api';
   import { i18n } from '$lib/i18n/i18n.svelte';
   import { queryHistory } from '$lib/history/history.svelte';
@@ -38,6 +41,7 @@
   import { runStatus } from '$lib/status/status.svelte';
   import { latency, untilPainted } from '$lib/status/latency.svelte';
   import ResultGrid from './ResultGrid.svelte';
+  import EditorWriteDialog from './EditorWriteDialog.svelte';
   import SavedQueries from './SavedQueries.svelte';
   import SqlEditor from './SqlEditor.svelte';
 
@@ -57,6 +61,16 @@
   let result = $state<QueryOutput | null>(null);
   let error = $state('');
   let busy = $state(false);
+  // A typed write waiting for the person's answer (ADR-0182), and the line
+  // that reports one that ran. Both belong to the connection they were made
+  // on; switching connection clears them with the rest of the result.
+  let pendingWrite = $state<{
+    connectionId: string;
+    database: string | null;
+    sql: string;
+    effect: WriteEffect;
+  } | null>(null);
+  let writeNotice = $state('');
 
   // The row cap actually applied to the *displayed* result, so the grid can
   // report "capped at N" accurately even after the selector later changes.
@@ -142,6 +156,8 @@
     resultOrigin = null;
     result = null;
     error = '';
+    writeNotice = '';
+    pendingWrite = null;
     editTable = null;
     editPk = [];
     editEnums = {};
@@ -272,8 +288,55 @@
 
   // The Run button and history replay run the statement as written; its rows
   // take edits only when the server finds they are one table's (ADR-0180).
-  function run() {
-    execute(null);
+  //
+  // A statement that writes is not run here: it waits in `pendingWrite` for
+  // the person to confirm it (ADR-0182). If asking fails, the read path runs
+  // it and reports its own error, which is what happened before writes were
+  // possible at all.
+  async function run() {
+    const connId = workspace.connectionId;
+    if (!connId || busy) return;
+    const database = workspace.database;
+    const statement = sql;
+    writeNotice = '';
+    let verdict: Awaited<ReturnType<typeof classifyEditorStatement>> = { kind: 'read' };
+    try {
+      verdict = await classifyEditorStatement(connId, statement, database);
+    } catch {
+      // Fall through to the read path.
+    }
+    if (workspace.connectionId !== connId) return;
+    if (verdict.kind === 'read') {
+      execute(null);
+    } else if (verdict.kind === 'refused') {
+      error = i18n.t('editor-write-refused', { reason: verdict.reason });
+    } else {
+      pendingWrite = { connectionId: connId, database, sql: statement, effect: verdict.effect };
+    }
+  }
+
+  // The person said yes. The rows on screen may no longer match the database,
+  // so they go; what is left is the count the engine reported.
+  async function confirmWrite() {
+    const write = pendingWrite;
+    pendingWrite = null;
+    if (!write || busy) return;
+    busy = true;
+    error = '';
+    runStatus.begin();
+    try {
+      const out = await runEditorWrite(write.connectionId, write.sql, write.database);
+      runStatus.end(false);
+      queryHistory.record(write.connectionId, write.sql);
+      result = null;
+      editTable = null;
+      writeNotice = i18n.t('editor-write-done', { count: out.rows_affected });
+    } catch (e) {
+      runStatus.end(true);
+      error = String(e);
+    } finally {
+      busy = false;
+    }
   }
 
   // Re-run the same browse after a committed save so the grid reflects what
@@ -524,6 +587,21 @@
 
   {#if error}
     <p class="error">{error}</p>
+  {/if}
+  {#if writeNotice}
+    <p class="write-notice" role="status">{writeNotice}</p>
+  {/if}
+  {#if pendingWrite}
+    <EditorWriteDialog
+      connectionName={workspace.connections.find((c) => c.id === pendingWrite?.connectionId)?.name ??
+        pendingWrite.connectionId}
+      mark={workspace.marks[pendingWrite.connectionId]}
+      database={pendingWrite.database}
+      sql={pendingWrite.sql}
+      effect={pendingWrite.effect}
+      onRun={confirmWrite}
+      onCancel={() => (pendingWrite = null)}
+    />
   {/if}
 
   {#if result}
@@ -807,6 +885,11 @@
     font-family: var(--font-mono);
     font-size: var(--text-small);
     white-space: pre-wrap;
+  }
+  .write-notice {
+    margin: 0;
+    color: var(--success);
+    font-size: var(--text-small);
   }
 
   /* The result grid owns its own scroll/height; give it room to grow. */

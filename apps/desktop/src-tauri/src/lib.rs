@@ -172,6 +172,8 @@ pub fn run() {
             browse::diff_schemas,
             browse::list_relationships,
             browse::run_read_query,
+            browse::classify_editor_statement,
+            browse::run_editor_write,
             browse::browse_page,
             browse::update_row,
             history::commit_log,

@@ -7,7 +7,17 @@ public API is the HTTP contract in
 [`docs/api-contract.md`](docs/api-contract.md) (see
 [ADR-0011](docs/decisions.md)).
 
-## [Unreleased]
+## [Unreleased] — You can write from the editor, after confirming
+
+### Added
+
+- **You can write from the query editor.** A statement that changes
+  something no longer stops at the read-only check: Run opens a
+  confirmation that names the connection and database, shows the statement,
+  and says whether it changes rows, changes the shape of the database, or
+  cannot be undone. `DROP`, `TRUNCATE` and privilege changes, which agents
+  can never run, need a box ticked as well. Batches and transaction control
+  are still refused. Agents cannot press the confirmation (ADR-0182).
 
 ## [0.28.0] — 2026-12-11 — A query you typed is editable when its rows are one table's
 
