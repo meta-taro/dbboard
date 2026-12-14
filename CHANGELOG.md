@@ -7,7 +7,9 @@ public API is the HTTP contract in
 [`docs/api-contract.md`](docs/api-contract.md) (see
 [ADR-0011](docs/decisions.md)).
 
-## [Unreleased] — You can write from the editor, after confirming
+## [Unreleased]
+
+## [0.29.0] — 2026-12-14 — You can write from the editor, after confirming
 
 ### Added
 
