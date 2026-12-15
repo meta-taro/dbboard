@@ -302,8 +302,9 @@
     <p>
       A <code>SELECT</code> you typed yourself takes edits the way an opened
       table does, as long as each row on screen is exactly one row in one
-      table: no join, no grouping, no computed columns, and the primary key
-      among the columns. A table without a primary key works too when a
+      table: no join, no grouping, no computed columns. If you left out the
+      primary key, dbboard reads it as well, keeps it out of sight, and says
+      so above the grid. A table without a primary key works too when a
       unique index over columns that cannot be empty keys it. When the rows
       do not qualify, the grid says which rule they missed instead of quietly
       refusing a double-click.

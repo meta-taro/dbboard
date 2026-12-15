@@ -7,7 +7,16 @@ public API is the HTTP contract in
 [`docs/api-contract.md`](docs/api-contract.md) (see
 [ADR-0011](docs/decisions.md)).
 
-## [Unreleased]
+## [Unreleased] — A query that left out its key is still editable
+
+### Added
+
+- **A typed `SELECT` that leaves out the key is editable anyway.**
+  `SELECT name, email FROM customers` used to stay read-only because no
+  `WHERE` could name a row without `id`. dbboard now reads the key columns
+  as well, keeps them out of the grid and out of what is copied or saved,
+  and says above the grid that it did. Only a plain single-table `SELECT`
+  qualifies; joins and grouped queries stay read-only (ADR-0183).
 
 ## [0.29.0] — 2026-12-14 — You can write from the editor, after confirming
 

@@ -26,6 +26,7 @@
     type StagedValue,
   } from '$lib/grid/edit';
   import { enumOptions } from '$lib/grid/enum';
+  import { hiddenIndices, withoutHidden } from '$lib/grid/hidden';
   import CellViewer from './CellViewer.svelte';
   import ExpandedCellEditor from './ExpandedCellEditor.svelte';
   import '$lib/styles/result-grid.css';
@@ -50,6 +51,9 @@
     // paged browse (ADR-0145). An export can only write what the grid holds, so
     // the confirmation says which of the two it just wrote.
     partial?: boolean;
+    // Columns held for saving edits but not shown: the key dbboard read behind
+    // a statement that left it out (ADR-0183). Never copied or saved either.
+    hidden?: string[];
     // Called after a save commits, so the parent can re-run the browse and show
     // engine-normalised values.
     onSaved?: () => void;
@@ -63,8 +67,11 @@
     edit = null,
     enums = {},
     partial = false,
+    hidden = [],
     onSaved,
   }: Props = $props();
+
+  const hiddenCols = $derived(hiddenIndices(columns, hidden));
 
   let sortKeys = $state<SortKey[]>([]);
   // Selection is keyed by ORIGINAL row index so it survives re-sorting.
@@ -316,7 +323,8 @@
   }
 
   async function copy(sep: ',' | '\t') {
-    const text = toDelimited(columns, rowsForExport(), sep);
+    const out = withoutHidden(columns, rowsForExport(), hidden);
+    const text = toDelimited(out.columns, out.rows, sep);
     try {
       await navigator.clipboard.writeText(text);
       flash(i18n.t('result-copied', { fmt: sep === ',' ? 'CSV' : 'TSV' }));
@@ -342,10 +350,11 @@
     });
     if (!path) return;
     const lower = path.toLowerCase();
-    const exported = rowsForExport();
+    const out = withoutHidden(columns, rowsForExport(), hidden);
+    const exported = out.rows;
     const text = lower.endsWith('.json')
-      ? toJsonFile(columns, exported)
-      : toDelimitedFile(columns, exported, lower.endsWith('.tsv') ? '\t' : ',');
+      ? toJsonFile(out.columns, exported)
+      : toDelimitedFile(out.columns, exported, lower.endsWith('.tsv') ? '\t' : ',');
     try {
       await saveTextFile(path, text);
       // Say what the file holds when it is not the whole result. The export has
@@ -452,6 +461,7 @@
       <thead>
         <tr>
           {#each columns as col, ci (col.name)}
+            {#if !hiddenCols.has(ci)}
             <th
               class:sorted={sortKeys.some((k) => k.col === ci)}
               onclick={(e) => onHeaderClick(ci, e)}
@@ -462,6 +472,7 @@
                 <span class="th-sort">{sortIndicator(ci)}</span>
               </span>
             </th>
+            {/if}
           {/each}
         </tr>
       </thead>
@@ -472,6 +483,7 @@
             onclick={(e) => onRowClick(displayPos, e)}
           >
             {#each rows[origIdx] as cell, ci (ci)}
+              {#if !hiddenCols.has(ci)}
               {@const isEditing =
                 !!editing && editing.row === origIdx && editing.col === ci}
               <td
@@ -549,6 +561,7 @@
                   </div>
                 {/if}
               </td>
+              {/if}
             {/each}
           </tr>
         {/each}

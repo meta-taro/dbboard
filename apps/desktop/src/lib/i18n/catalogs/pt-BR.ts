@@ -206,6 +206,7 @@ const pt_BR: Partial<Record<MessageKey, string>> = {
   "edit-save": "Salvar alterações",
   "edit-saving": "Salvando…",
   "edit-saved": "Linha(s) salva(s): { $count }",
+  "edit-key-added": "O dbboard também leu { $columns }, que a consulta omitiu, para saber em qual linha salvar as edições. Não é exibido.",
   "editor-write-title": "Executar esta instrução?",
   "editor-write-data": "Ela altera linhas, e o dbboard não consegue desfazer.",
   "editor-write-schema": "Ela altera a estrutura do banco de dados, e o dbboard não consegue desfazer.",

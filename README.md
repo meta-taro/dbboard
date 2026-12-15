@@ -91,8 +91,10 @@ connection's history.
 
 **Change a row.** *Select top 100* from the table's menu opens an editable
 grid, and so does a `SELECT` you wrote yourself, as long as its rows come
-from one table with its key (the primary key, or a unique index standing in
-for one). Edits stay pending, highlighted, until
+from one table (no join, no grouping, no computed columns). The rows need
+their key, the primary key or a unique index standing in for one; if the
+`SELECT` leaves it out, dbboard reads it too, keeps it out of sight and
+says so above the grid. Edits stay pending, highlighted, until
 you save or discard them. A result that cannot take edits says why above the
 grid.
 

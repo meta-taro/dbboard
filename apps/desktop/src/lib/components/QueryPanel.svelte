@@ -33,6 +33,7 @@
     belongsTo,
     browseReason,
     editContextFor,
+    readOnly,
     setupFromVerdict,
     type ReadOnlyReason,
     type ResultOrigin,
@@ -130,6 +131,9 @@
   let browsing = $state(false);
   // Why a hand-written query's rows are read-only, as the server said.
   let handReason = $state<ReadOnlyReason | null>(null);
+  // Key columns dbboard read behind a statement that left them out, so its
+  // rows can be saved (ADR-0183). In the rows, never on screen.
+  let hiddenKey = $state<string[]>([]);
   // Read-only rows always say why: without it a refused double-click looks
   // like a bug, and was reported as one.
   const readOnlyReason = $derived(
@@ -162,6 +166,7 @@
     editPk = [];
     editEnums = {};
     handReason = null;
+    hiddenKey = [];
   }
   // Keyset paging over a browsed table (ADR-0145). The trail of cursors and
   // what the pager may offer are decided in `$lib/query/pages`, which is where
@@ -215,6 +220,7 @@
     editPk = [];
     editEnums = {};
     handReason = null;
+    hiddenKey = [];
     const statement = sql;
     cursors = firstTrail();
     pageIndex = 0;
@@ -279,7 +285,20 @@
       // read-only and say that it could not be checked.
     }
     if (resultOrigin !== origin) return;
-    const setup = setupFromVerdict(verdict);
+    let setup = setupFromVerdict(verdict);
+    if (setup.keyedSql) {
+      // The key was only left out of the columns (ADR-0183): read the same
+      // rows again with it, and keep it out of sight. If that read fails the
+      // rows already on screen stay, read-only for the reason they were.
+      try {
+        const keyed = await runReadQuery(origin.connectionId, setup.keyedSql, resultLimit, origin.database);
+        if (resultOrigin !== origin) return;
+        result = keyed;
+        hiddenKey = setup.added;
+      } catch {
+        setup = readOnly('key-not-selected');
+      }
+    }
     editTable = setup.table;
     editPk = setup.key;
     editEnums = setup.schema ? enumColumns(setup.schema.columns) : {};
@@ -364,6 +383,7 @@
     browsing = true;
     editTable = table;
     handReason = null;
+    hiddenKey = [];
     const limit = rowLimit;
     runStatus.begin();
     try {
@@ -608,6 +628,10 @@
     <div class="result">
       {#if readOnlyReason}
         <p class="readonly-note" role="note">{i18n.t(`edit-readonly-${readOnlyReason}`)}</p>
+      {:else if hiddenKey.length > 0 && editContext}
+        <p class="readonly-note" role="note">
+          {i18n.t('edit-key-added', { columns: hiddenKey.join(', ') })}
+        </p>
       {/if}
       <ResultGrid
         columns={result.columns}
@@ -618,6 +642,7 @@
         edit={editContext}
         enums={editEnums}
         partial={result.truncated || result.has_more || pageIndex > 0}
+        hidden={hiddenKey}
         onSaved={reloadAfterSave}
       />
       {#if paging}
