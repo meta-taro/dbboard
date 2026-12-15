@@ -7,7 +7,9 @@ public API is the HTTP contract in
 [`docs/api-contract.md`](docs/api-contract.md) (see
 [ADR-0011](docs/decisions.md)).
 
-## [Unreleased] — A query that left out its key is still editable
+## [Unreleased]
+
+## [0.30.0] — 2026-12-15 — A query that left out its key is still editable
 
 ### Added
 
