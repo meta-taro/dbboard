@@ -15,6 +15,9 @@
 //   node scripts/release-cut.mjs            # version from the trigger
 //   node scripts/release-cut.mjs 0.12.0     # or say which
 //
+// Before it edits anything it runs scripts/release-docs.mjs, and refuses to
+// cut a version the README and the download page do not yet describe.
+//
 // See scripts/release-cut.test.mjs.
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -22,6 +25,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { releaseDue, plannedFor } from "./release-due.mjs";
+import { checkWorkingTree } from "./release-docs.mjs";
 
 /** `## [Unreleased]`, with the headline that follows it when there is one. */
 const UNRELEASED = /^## \[Unreleased\][ \t]*(?:[—-][ \t]*(.+?))?[ \t]*$/m;
@@ -128,6 +132,16 @@ if (invokedDirectly) {
 
   if (!version) {
     console.error("[release] nothing unreleased — there is no version to cut");
+    process.exit(1);
+  }
+
+  // The README and the download page have to describe this version before
+  // anything is edited (ADR-0184). The screenshot ages it prints are the
+  // part no script can judge.
+  const docProblems = checkWorkingTree(root, version, (line) => console.log(line));
+  if (docProblems.length > 0) {
+    for (const p of docProblems) console.error(`[docs] ${p}`);
+    console.error(`[release] the README and the download page are not ready for v${version}; nothing was edited`);
     process.exit(1);
   }
 

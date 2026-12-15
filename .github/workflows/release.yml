@@ -280,8 +280,28 @@ jobs:
           name: mcp-macos
           path: dist/
 
+  # The README and the download page must describe the version being
+  # published (ADR-0184). `release-cut.mjs` already refused to cut one that
+  # failed this; running it again here catches a tag pushed some other way.
+  # Full history, because the check compares against the previous tag.
+  docs:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: README and download page match the tag
+        run: node scripts/release-docs.mjs "${GITHUB_REF_NAME}"
+
   publish:
-    needs: [build-tauri-windows, build-tauri-macos, build-mcp-windows, build-mcp-macos]
+    needs: [docs, build-tauri-windows, build-tauri-macos, build-mcp-windows, build-mcp-macos]
     # Only publish for a real tag *push*. Checking event_name as well as
     # ref_type is load-bearing: a manual workflow_dispatch run can also be
     # aimed at an existing tag (via the "Run workflow" ref picker or

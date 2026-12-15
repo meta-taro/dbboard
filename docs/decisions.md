@@ -15700,3 +15700,40 @@ since the variant grew.
 
 **Not in this decision.** Offering a rewritten statement for joins and
 grouped queries, the other item ADR-0180 left open.
+
+## ADR-0184 — A release is refused until the README and the download page describe it (2026-12-15)
+
+**Context.** The README and the download page are what a person reads
+before installing, and nothing tied them to a release. The page's checksum
+example named `dbboard-desktop_0.17.0_x64-setup.exe` thirteen releases
+after that prefix stopped being used; its screenshots were last taken for
+v0.8.0. Each was the kind of thing someone would have fixed had they
+looked, and "remember to look" is what had been failing.
+
+**Decision.** `scripts/release-docs.mjs` checks the three reader-facing
+documents (`README.md`, `site/index.html`, `site/ja/index.html`) against the
+version being released, and both ends of a release run it:
+`release-cut.mjs` before it edits anything, and a `docs` job in
+`release.yml` that `publish` waits on, so a tag pushed without the script
+still does not publish. It refuses:
+
+- an installer file name carrying another version, or a prefix other than
+  the `dbboard_` the release workflow produces (`<version>` is accepted);
+- a link to a specific older release instead of `/releases/latest`, the
+  release list, or this version's own release;
+- an image the document shows that is not in the repository;
+- a release whose changelog section has `### Added` or `### Changed` while
+  any of the three documents is unchanged since the previous tag. A release
+  that changes nothing a reader would see says so in its section with
+  `<!-- docs-unchanged: why -->`; an empty reason does not count.
+
+Whether a screenshot still shows the current screens cannot be decided by
+a script. The check prints each screenshot with the release it was last
+taken for, so the person cutting the release reads a list rather than
+having to remember.
+
+**Consequences.** A release that adds a feature cannot go out with the
+README and both pages untouched, which turns "LP and README in the same
+change" from a habit into a gate. The check is text and git history only
+and needs no network. The `docs` job checks out full history, because it
+compares against the previous tag.
