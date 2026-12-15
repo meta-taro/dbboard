@@ -206,6 +206,7 @@ const ko: Partial<Record<MessageKey, string>> = {
   "edit-save": "변경 사항 저장",
   "edit-saving": "저장 중…",
   "edit-saved": "{ $count }개 행 저장됨",
+  "edit-key-added": "편집을 저장할 행을 찾기 위해, 쿼리에 없는 { $columns }도 읽었습니다(표시하지 않음).",
   "editor-write-title": "이 문을 실행할까요?",
   "editor-write-data": "행을 바꿉니다. dbboard에서는 되돌릴 수 없습니다.",
   "editor-write-schema": "데이터베이스 구조를 바꿉니다. dbboard에서는 되돌릴 수 없습니다.",

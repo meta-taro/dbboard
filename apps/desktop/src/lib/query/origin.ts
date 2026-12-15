@@ -41,18 +41,39 @@ export type ReadOnlyReason = NotEditable | 'not-checked';
  *  filled. The key is the primary key, or a unique index standing in for a
  *  missing one (ADR-0181). */
 export type EditSetup =
-  | { table: TableInfo; schema: TableSchema; key: string[]; reason: null }
-  | { table: null; schema: null; key: []; reason: ReadOnlyReason };
+  | {
+      table: TableInfo;
+      schema: TableSchema;
+      key: string[];
+      // Key columns the statement left out, and the statement that reads them
+      // too, which the panel runs in its place (ADR-0183).
+      added: string[];
+      keyedSql: string | null;
+      reason: null;
+    }
+  | { table: null; schema: null; key: []; added: []; keyedSql: null; reason: ReadOnlyReason };
 
 /** Turn the server's verdict (or `null` when asking for it failed) into what
  *  the panel holds. A failed question is read-only with a reason, never a
  *  silent read-only: the reason is what stops it looking like a bug. */
 export function setupFromVerdict(verdict: EditVerdict | null): EditSetup {
-  if (verdict === null) return { table: null, schema: null, key: [], reason: 'not-checked' };
+  if (verdict === null) return readOnly('not-checked');
   if (verdict.verdict === 'editable') {
-    return { table: verdict.table, schema: verdict.schema, key: verdict.key, reason: null };
+    return {
+      table: verdict.table,
+      schema: verdict.schema,
+      key: verdict.key,
+      added: verdict.added,
+      keyedSql: verdict.keyed_sql,
+      reason: null,
+    };
   }
-  return { table: null, schema: null, key: [], reason: verdict.reason };
+  return readOnly(verdict.reason);
+}
+
+/** A setup that takes no edits, for `reason`. */
+export function readOnly(reason: ReadOnlyReason): EditSetup {
+  return { table: null, schema: null, key: [], added: [], keyedSql: null, reason };
 }
 
 /** The reason a browse is read-only: a table with no primary key and no

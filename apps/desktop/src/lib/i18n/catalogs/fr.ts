@@ -206,6 +206,7 @@ const fr: Partial<Record<MessageKey, string>> = {
   "edit-save": "Enregistrer les modifications",
   "edit-saving": "Enregistrement…",
   "edit-saved": "{ $count } ligne(s) enregistrée(s)",
+  "edit-key-added": "dbboard a aussi lu { $columns }, absent de la requête, pour savoir dans quelle ligne enregistrer les modifications. Il n'est pas affiché.",
   "editor-write-title": "Exécuter cette instruction ?",
   "editor-write-data": "Elle modifie des lignes, et dbboard ne peut pas l'annuler.",
   "editor-write-schema": "Elle modifie la structure de la base, et dbboard ne peut pas l'annuler.",

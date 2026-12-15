@@ -15655,3 +15655,48 @@ true for the Run button, though not for `run_query`. Writes are not
 recorded in the agent activity log, which records agents. No per-connection
 opt-in is added: the confirmation names the connection every time, and a
 second switch would be one more thing to set before fixing a value.
+
+## ADR-0183 — A typed `SELECT` that left out its key reads the key anyway (2026-12-15)
+
+**Status.** Accepted. Takes up the first item ADR-0180 left open.
+
+**Context.** Since ADR-0180 a hand-written `SELECT` is editable when its
+rows are one table's and the key columns are among those selected. The
+most common miss was the last condition: `SELECT name, email FROM
+customers` reads the same rows as a browse, but without `id` no `WHERE`
+can name one of them, so the grid stayed read-only and asked the person
+to add the column themselves.
+
+**Decision.**
+
+1. **When the only thing missing is the key, dbboard reads it.**
+   `dbboard_core::keyed_statement` takes the statement apart with the same
+   parser, appends the missing key columns (quoted the way the engine
+   quotes) after the columns written, and prints it back. The edit verdict
+   now carries `added` and `keyed_sql`, and the window runs `keyed_sql`
+   through the same read-only path and shows its rows instead.
+2. **It changes no row.** Only a statement that already passes ADR-0180 is
+   rewritten: one table, no join, no `DISTINCT`, `GROUP BY` or `HAVING`, bare
+   column names. Adding a column there cannot split or merge rows, and it
+   goes last, so an `ORDER BY 1` still means what it meant.
+3. **The key stays out of sight, and the grid says it is there.** The
+   added columns are held in the rows, because an edit's `WHERE` is built
+   from them, but they are not drawn and not copied or saved. A line above
+   the grid names them. A statement that runs differently from the one
+   written is not made silently.
+4. **A near miss stays read-only.** Where a selected column differs from a
+   missing key column only in case (`SELECT ID` against `id` on MySQL),
+   adding it would show the key twice, once under a name the grid does not
+   hold fixed. The verdict stays `key-not-selected`.
+5. **The editor keeps what was typed.** The keyed statement is printed from
+   its syntax tree, so it loses spacing and comments; it is run for the
+   grid and never written back into the editor or the history.
+
+**Consequences.** Such a statement runs twice: once as written, so the
+rows appear without waiting for the verdict (ADR-0180), and once with the
+key. A failed second run leaves the first rows on screen, read-only, with
+the reason they had before. `EditVerdict::Editable` boxes its schema,
+since the variant grew.
+
+**Not in this decision.** Offering a rewritten statement for joins and
+grouped queries, the other item ADR-0180 left open.

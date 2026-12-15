@@ -58,17 +58,48 @@ describe('a hand-written query (ADR-0180)', () => {
   const schema = { primary_key: ['id'], columns: [] } as unknown as TableSchema;
 
   it('is set up for editing when the server finds its table', () => {
-    expect(setupFromVerdict({ verdict: 'editable', table: products, schema, key: ['id'] })).toEqual({
+    expect(
+      setupFromVerdict({
+        verdict: 'editable',
+        table: products,
+        schema,
+        key: ['id'],
+        added: [],
+        keyed_sql: null,
+      }),
+    ).toEqual({
       table: products,
       schema,
       key: ['id'],
+      added: [],
+      keyedSql: null,
       reason: null,
     });
   });
 
+  it('carries the key columns the server added, and the statement that reads them (ADR-0183)', () => {
+    const setup = setupFromVerdict({
+      verdict: 'editable',
+      table: products,
+      schema,
+      key: ['id'],
+      added: ['id'],
+      keyed_sql: 'SELECT name, "id" FROM products',
+    });
+    expect(setup.added).toEqual(['id']);
+    expect(setup.keyedSql).toBe('SELECT name, "id" FROM products');
+  });
+
   it('keys its edits on the columns the server chose, not only a primary key (ADR-0181)', () => {
     const unkeyed = { primary_key: [], columns: [] } as unknown as TableSchema;
-    const setup = setupFromVerdict({ verdict: 'editable', table: products, schema: unkeyed, key: ['sku'] });
+    const setup = setupFromVerdict({
+      verdict: 'editable',
+      table: products,
+      schema: unkeyed,
+      key: ['sku'],
+      added: [],
+      keyed_sql: null,
+    });
     expect(setup.key).toEqual(['sku']);
   });
 
@@ -77,6 +108,8 @@ describe('a hand-written query (ADR-0180)', () => {
       table: null,
       schema: null,
       key: [],
+      added: [],
+      keyedSql: null,
       reason: 'several-tables',
     });
   });
