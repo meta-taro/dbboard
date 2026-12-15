@@ -218,7 +218,16 @@ export type NotEditable =
 // Whether a hand-written query's rows can be edited: the table they go back
 // to with its schema, or the reason they cannot.
 export type EditVerdict =
-  | { verdict: 'editable'; table: TableInfo; schema: TableSchema; key: string[] }
+  | {
+      verdict: 'editable';
+      table: TableInfo;
+      schema: TableSchema;
+      key: string[];
+      // Key columns the statement left out, read anyway (ADR-0183), and the
+      // statement that reads them. `keyed_sql` is null when none were added.
+      added: string[];
+      keyed_sql: string | null;
+    }
   | { verdict: 'read_only'; reason: NotEditable };
 
 // A table's schema and the columns an edit to one of its rows keys on: the

@@ -10,8 +10,8 @@
 //! person's screen, and an agent edits through `run_write` instead.
 
 use dbboard_core::{
-    dialect_for_adapter_id, edit_source, row_key, DatabaseAdapter, NotEditable, TableInfo,
-    TableSchema,
+    dialect_for_adapter_id, edit_source, keyed_statement, row_key, DatabaseAdapter, NotEditable,
+    TableInfo, TableSchema,
 };
 use serde::Serialize;
 
@@ -25,8 +25,16 @@ use crate::target::Target;
 pub enum EditVerdict {
     Editable {
         table: TableInfo,
-        schema: TableSchema,
+        // Boxed: a schema is far larger than the read-only arm's one code.
+        schema: Box<TableSchema>,
         key: Vec<String>,
+        /// Key columns the statement did not select (ADR-0183). Empty when
+        /// it selected them all.
+        added: Vec<String>,
+        /// The statement with `added` read after its own columns, which the
+        /// window runs in place of the one typed so its rows carry the key.
+        /// `None` when nothing was added.
+        keyed_sql: Option<String>,
     },
     ReadOnly {
         reason: NotEditable,
@@ -59,14 +67,25 @@ impl McpService {
             return read_only(NotEditable::NoPrimaryKey);
         }
         let EditTable { schema, key } = edit_table(adapter.as_ref(), &source.table).await?;
-        match source.check_key(&key) {
-            Ok(()) => Ok(EditVerdict::Editable {
-                table: source.table,
-                schema,
-                key,
-            }),
-            Err(reason) => read_only(reason),
+        if let Err(reason) = source.check_key(&key) {
+            if reason != NotEditable::KeyNotSelected {
+                return read_only(reason);
+            }
         }
+        // ADR-0183: a key that is only missing from the projection is read
+        // anyway, behind the rows the person asked for.
+        let added = source.missing_key(&key);
+        let keyed_sql = keyed_statement(sql, dialect, &added);
+        if !added.is_empty() && keyed_sql.is_none() {
+            return read_only(NotEditable::KeyNotSelected);
+        }
+        Ok(EditVerdict::Editable {
+            table: source.table,
+            schema: Box::new(schema),
+            key,
+            added,
+            keyed_sql,
+        })
     }
 
     /// A table's schema and the columns an edit to one of its rows keys on:

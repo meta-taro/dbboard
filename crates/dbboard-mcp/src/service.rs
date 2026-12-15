@@ -2863,7 +2863,10 @@ path = ":memory:"
             .edit_verdict("mem", "SELECT * FROM items WHERE id < 3")
             .await
             .expect("verdict");
-        let EditVerdict::Editable { table, schema, key } = verdict else {
+        let EditVerdict::Editable {
+            table, schema, key, ..
+        } = verdict
+        else {
             panic!("expected editable, got {verdict:?}");
         };
         assert_eq!(table, TableInfo::unqualified("items"));
@@ -2930,14 +2933,63 @@ path = ":memory:"
         assert!(browse.key.is_empty());
     }
 
-    /// The key has to be on screen for an edit to name its row, and the
-    /// reason reaches the caller as data rather than as an error.
+    /// ADR-0183: a statement that left out the key gets it read behind the
+    /// scenes. The verdict names the columns added and the statement that
+    /// reads them, and that statement returns the same rows with the key.
     #[tokio::test]
-    async fn a_hand_written_select_without_the_key_says_why_it_is_read_only() {
+    async fn a_hand_written_select_without_the_key_is_editable_with_the_key_added() {
         let fx = seeded_turso_fixture().await;
         let verdict = fx
             .service
-            .edit_verdict("mem", "SELECT name FROM items")
+            .edit_verdict("mem", "SELECT name FROM items ORDER BY name")
+            .await
+            .expect("verdict");
+        let EditVerdict::Editable {
+            key,
+            added,
+            keyed_sql,
+            ..
+        } = &verdict
+        else {
+            panic!("expected editable, got {verdict:?}");
+        };
+        assert_eq!(key, &vec!["id".to_string()]);
+        assert_eq!(added, &vec!["id".to_string()]);
+        let keyed_sql = keyed_sql.as_deref().expect("a keyed statement");
+        assert_eq!(keyed_sql, r#"SELECT name, "id" FROM items ORDER BY name"#);
+
+        let rows = fx
+            .service
+            .run_read_query("mem", keyed_sql, Some(10))
+            .await
+            .expect("the keyed statement runs");
+        let names: Vec<&str> = rows.columns.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["name", "id"]);
+
+        // A statement that already selects its key reads as it was written.
+        let plain = fx
+            .service
+            .edit_verdict("mem", "SELECT * FROM items")
+            .await
+            .expect("verdict");
+        let EditVerdict::Editable {
+            added, keyed_sql, ..
+        } = plain
+        else {
+            panic!("expected editable");
+        };
+        assert!(added.is_empty());
+        assert_eq!(keyed_sql, None);
+    }
+
+    /// Where adding the key would show it twice under two spellings, the
+    /// rows stay read-only and say why, as data rather than as an error.
+    #[tokio::test]
+    async fn a_key_that_would_be_read_twice_keeps_the_rows_read_only() {
+        let fx = seeded_turso_fixture().await;
+        let verdict = fx
+            .service
+            .edit_verdict("mem", "SELECT ID, name FROM items")
             .await
             .expect("verdict");
         assert_eq!(

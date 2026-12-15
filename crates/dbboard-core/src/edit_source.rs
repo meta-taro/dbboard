@@ -70,6 +70,18 @@ pub struct EditSource {
 }
 
 impl EditSource {
+    /// The columns of `key` the statement did not select, in key order.
+    /// Empty for `SELECT *`, which selects them all.
+    #[must_use]
+    pub fn missing_key(&self, key: &[String]) -> Vec<String> {
+        match &self.selected {
+            Selected::All => Vec::new(),
+            Selected::Columns(names) => {
+                key.iter().filter(|k| !names.contains(k)).cloned().collect()
+            }
+        }
+    }
+
     /// Whether every column of the row key (`crate::row_key`) is among the
     /// selected ones, which is what lets each row on screen be written back
     /// to exactly one row.
@@ -96,17 +108,57 @@ impl EditSource {
 ///
 /// A [`NotEditable`] naming the first thing that keeps the rows read-only.
 pub fn edit_source(sql: &str, dialect: SqlDialect) -> Result<EditSource, NotEditable> {
+    match parse(sql, dialect)?.as_slice() {
+        [Statement::Query(query)] => from_query(query, dialect),
+        _ => Err(NotEditable::NotOneSelect),
+    }
+}
+
+/// `sql` with `missing` key columns read after the columns it names, so that
+/// its rows can be written back (ADR-0183). `None` when `sql` is not
+/// something [`edit_source`] accepts, or there is nothing to add.
+///
+/// Adding a column to a plain single-table `SELECT` changes no row: there is
+/// no `DISTINCT` or `GROUP BY` for it to split, and it goes last, so an
+/// `ORDER BY 1` still means what it meant. The statement is printed back
+/// from its syntax tree, so its spacing and comments are not kept; it is run
+/// for the grid and never shown in the editor.
+#[must_use]
+pub fn keyed_statement(sql: &str, dialect: SqlDialect, missing: &[String]) -> Option<String> {
+    if missing.is_empty() {
+        return None;
+    }
+    let mut statements = parse(sql, dialect).ok()?;
+    let [Statement::Query(query)] = statements.as_mut_slice() else {
+        return None;
+    };
+    let source = from_query(query, dialect).ok()?;
+    if let Selected::Columns(names) = &source.selected {
+        let near_miss = |m: &String| names.iter().any(|n| n.eq_ignore_ascii_case(m));
+        if missing.iter().any(near_miss) {
+            return None;
+        }
+    }
+    let SetExpr::Select(select) = query.body.as_mut() else {
+        return None;
+    };
+    let quote = match dialect {
+        SqlDialect::MySql => '`',
+        SqlDialect::Postgres | SqlDialect::Sqlite => '"',
+    };
+    select.projection.extend(missing.iter().map(|column| {
+        SelectItem::UnnamedExpr(Expr::Identifier(Ident::with_quote(quote, column.clone())))
+    }));
+    Some(statements[0].to_string())
+}
+
+fn parse(sql: &str, dialect: SqlDialect) -> Result<Vec<Statement>, NotEditable> {
     let parser_dialect: Box<dyn Dialect> = match dialect {
         SqlDialect::Postgres => Box::new(PostgreSqlDialect {}),
         SqlDialect::Sqlite => Box::new(SQLiteDialect {}),
         SqlDialect::MySql => Box::new(MySqlDialect {}),
     };
-    let statements =
-        Parser::parse_sql(parser_dialect.as_ref(), sql).map_err(|_| NotEditable::Unparseable)?;
-    match statements.as_slice() {
-        [Statement::Query(query)] => from_query(query, dialect),
-        _ => Err(NotEditable::NotOneSelect),
-    }
+    Parser::parse_sql(parser_dialect.as_ref(), sql).map_err(|_| NotEditable::Unparseable)
 }
 
 fn from_query(query: &Query, dialect: SqlDialect) -> Result<EditSource, NotEditable> {
@@ -390,6 +442,78 @@ mod tests {
     fn sqlite_reads_the_same_shapes() {
         let s = edit_source("SELECT * FROM notes LIMIT 5", SqlDialect::Sqlite).unwrap();
         assert_eq!(s.table, TableInfo::unqualified("notes"));
+    }
+
+    #[test]
+    fn the_missing_key_columns_are_the_ones_not_selected() {
+        let s = source("SELECT name FROM t").unwrap();
+        assert_eq!(
+            s.missing_key(&["a".into(), "name".into(), "b".into()]),
+            vec!["a", "b"]
+        );
+        let s = source("SELECT * FROM t").unwrap();
+        assert!(s.missing_key(&["id".into()]).is_empty());
+    }
+
+    #[test]
+    fn a_keyed_statement_reads_the_key_after_the_columns_written() {
+        let keyed = keyed_statement(
+            "SELECT name, email FROM customers WHERE name LIKE 'a%' ORDER BY 1 LIMIT 5;",
+            SqlDialect::Postgres,
+            &["id".into()],
+        )
+        .unwrap();
+        assert_eq!(
+            keyed,
+            r#"SELECT name, email, "id" FROM customers WHERE name LIKE 'a%' ORDER BY 1 LIMIT 5"#
+        );
+        // What it reads is now editable on its own terms.
+        let again = edit_source(&keyed, SqlDialect::Postgres).unwrap();
+        assert_eq!(again.check_key(&["id".into()]), Ok(()));
+    }
+
+    #[test]
+    fn a_keyed_statement_quotes_the_way_the_engine_does() {
+        let keyed = keyed_statement(
+            "SELECT name FROM Shop",
+            SqlDialect::MySql,
+            &["ID".into(), "k 2".into()],
+        )
+        .unwrap();
+        assert_eq!(keyed, "SELECT name, `ID`, `k 2` FROM Shop");
+        let keyed =
+            keyed_statement("SELECT name FROM notes", SqlDialect::Sqlite, &["Id".into()]).unwrap();
+        assert_eq!(keyed, r#"SELECT name, "Id" FROM notes"#);
+        // A quote inside the name is doubled, not left to end the identifier.
+        let keyed =
+            keyed_statement("SELECT a FROM t", SqlDialect::Postgres, &[r#"x"y"#.into()]).unwrap();
+        assert_eq!(keyed, r#"SELECT a, "x""y" FROM t"#);
+    }
+
+    #[test]
+    fn no_keyed_statement_for_what_could_not_be_edited_anyway() {
+        let pg = SqlDialect::Postgres;
+        let id = ["id".to_owned()];
+        assert_eq!(
+            keyed_statement("SELECT DISTINCT name FROM t", pg, &id),
+            None
+        );
+        assert_eq!(
+            keyed_statement("SELECT name FROM a JOIN b ON a.x = b.x", pg, &id),
+            None
+        );
+        assert_eq!(keyed_statement("SELECT upper(name) FROM t", pg, &id), None);
+        assert_eq!(
+            keyed_statement("SELECT name FROM t; SELECT 1", pg, &id),
+            None
+        );
+        assert_eq!(keyed_statement("SELECT name FROM t", pg, &[]), None);
+        // `ID` and `id` are one column to MySQL. Reading both would show the
+        // key twice, once under a name the grid does not hold fixed.
+        assert_eq!(
+            keyed_statement("SELECT ID, name FROM t", SqlDialect::MySql, &id),
+            None
+        );
     }
 
     #[test]

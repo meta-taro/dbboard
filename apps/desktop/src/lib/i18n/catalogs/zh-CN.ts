@@ -206,6 +206,7 @@ const zh_CN: Partial<Record<MessageKey, string>> = {
   "edit-save": "保存更改",
   "edit-saving": "正在保存…",
   "edit-saved": "已保存 { $count } 行",
+  "edit-key-added": "为确定编辑要保存到哪一行，dbboard 额外读取了查询中没有的 { $columns }（不显示）。",
   "editor-write-title": "运行这条语句？",
   "editor-write-data": "它会修改行，dbboard 无法撤销。",
   "editor-write-schema": "它会修改数据库结构，dbboard 无法撤销。",

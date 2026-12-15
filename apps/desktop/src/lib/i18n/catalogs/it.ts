@@ -206,6 +206,7 @@ const it: Partial<Record<MessageKey, string>> = {
   "edit-save": "Salva modifiche",
   "edit-saving": "Salvataggio…",
   "edit-saved": "{ $count } riga/e salvata/e",
+  "edit-key-added": "dbboard ha letto anche { $columns }, che la query omette, per sapere in quale riga salvare le modifiche. Non viene mostrato.",
   "editor-write-title": "Eseguire questa istruzione?",
   "editor-write-data": "Modifica delle righe e dbboard non può annullarlo.",
   "editor-write-schema": "Modifica la struttura del database e dbboard non può annullarlo.",
