@@ -74,7 +74,7 @@ use dbboard_core::{
     Row, SchemaDiff, TableInfo, TableSchema, TableSnapshot, UpdatePlan, Value, WriteBackError,
     WritePolicyViolation, WriteStatement,
 };
-pub use edit::{EditTable, EditVerdict};
+pub use edit::{EditTable, EditVerdict, Rewrite};
 pub use editor_write::{EditorStatement, WriteEffect};
 pub use history::{CommitLogView, DEFAULT_COMMIT_LIMIT, DEFAULT_ROW_VERSIONS, MAX_COMMIT_LIMIT};
 pub use review::{PendingView, ReviewAnswer};
@@ -2922,7 +2922,8 @@ path = ":memory:"
         assert_eq!(
             verdict,
             EditVerdict::ReadOnly {
-                reason: dbboard_core::NotEditable::NoPrimaryKey
+                reason: dbboard_core::NotEditable::NoPrimaryKey,
+                rewrites: Vec::new(),
             }
         );
         let browse = fx
@@ -2995,31 +2996,86 @@ path = ":memory:"
         assert_eq!(
             verdict,
             EditVerdict::ReadOnly {
-                reason: dbboard_core::NotEditable::KeyNotSelected
+                reason: dbboard_core::NotEditable::KeyNotSelected,
+                rewrites: Vec::new(),
             }
         );
         let json = serde_json::to_string(&verdict).expect("serialize");
         assert_eq!(
             json,
-            r#"{"verdict":"read_only","reason":"key-not-selected"}"#
+            r#"{"verdict":"read_only","reason":"key-not-selected","rewrites":[]}"#
         );
     }
 
-    /// A join is turned away before any table is described.
+    /// ADR-0185: a join stays read-only, and offers for each table it read
+    /// a statement whose rows can be edited — one that runs, returns the
+    /// rows of that table the join touched, and is editable in turn.
     #[tokio::test]
-    async fn a_hand_written_join_is_read_only() {
+    async fn a_hand_written_join_is_read_only_and_offers_a_rewrite_per_table() {
+        let fx = seeded_turso_fixture().await;
+        let sql =
+            "SELECT a.name, b.name FROM items a JOIN items b ON b.id = a.id + 1 WHERE a.id < 3";
+        let verdict = fx.service.edit_verdict("mem", sql).await.expect("verdict");
+        let EditVerdict::ReadOnly { reason, rewrites } = &verdict else {
+            panic!("expected read-only, got {verdict:?}");
+        };
+        assert_eq!(*reason, dbboard_core::NotEditable::SeveralTables);
+        let labels: Vec<&str> = rewrites.iter().map(|r| r.label.as_str()).collect();
+        assert_eq!(labels, ["a", "b"]);
+
+        let b = &rewrites[1];
+        assert_eq!(b.table, TableInfo::unqualified("items"));
+        let rows = fx
+            .service
+            .run_read_query("mem", &b.sql, Some(10))
+            .await
+            .expect("the rewrite runs");
+        // a.id 1 and 2 join b.id 2 and 3.
+        assert_eq!(rows.rows.len(), 2);
+        let again = fx
+            .service
+            .edit_verdict("mem", &b.sql)
+            .await
+            .expect("verdict");
+        assert!(matches!(again, EditVerdict::Editable { .. }), "{again:?}");
+    }
+
+    /// A grouped single table is offered the rows behind its groups.
+    #[tokio::test]
+    async fn a_grouped_query_offers_the_rows_behind_it() {
         let fx = seeded_turso_fixture().await;
         let verdict = fx
             .service
-            .edit_verdict("mem", "SELECT * FROM items a JOIN items b ON a.id = b.id")
+            .edit_verdict(
+                "mem",
+                "SELECT count(*) FROM items WHERE id > 2 GROUP BY name LIMIT 10",
+            )
             .await
             .expect("verdict");
-        assert_eq!(
-            verdict,
-            EditVerdict::ReadOnly {
-                reason: dbboard_core::NotEditable::SeveralTables
-            }
-        );
+        let EditVerdict::ReadOnly { reason, rewrites } = verdict else {
+            panic!("expected read-only");
+        };
+        assert_eq!(reason, dbboard_core::NotEditable::Grouped);
+        assert_eq!(rewrites.len(), 1);
+        assert_eq!(rewrites[0].sql, "SELECT * FROM items WHERE id > 2 LIMIT 10");
+    }
+
+    /// A table without a row key is not offered: its rewrite would be
+    /// read-only too.
+    #[tokio::test]
+    async fn a_join_with_an_unkeyed_table_offers_only_the_keyed_one() {
+        let fx = seeded_turso_fixture().await;
+        unkeyed_tables(&fx).await;
+        let verdict = fx
+            .service
+            .edit_verdict("mem", "SELECT * FROM items i, contacts c")
+            .await
+            .expect("verdict");
+        let EditVerdict::ReadOnly { rewrites, .. } = verdict else {
+            panic!("expected read-only");
+        };
+        let labels: Vec<&str> = rewrites.iter().map(|r| r.label.as_str()).collect();
+        assert_eq!(labels, ["i"]);
     }
 
     /// ADR-0162: an engine that holds one database per connection says so as

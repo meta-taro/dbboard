@@ -202,7 +202,7 @@
          they have never seen is asking a lot. -->
     <figure class="hero">
       <img class="shot" src="../screenshots/query-light.png" width="1280" height="800"
-           alt="dbboard running a JOIN across two tables. The sidebar lists the connection and its five tables; the editor holds the query; a note says the rows come from more than one table and so cannot be edited; below it 119 rows are shown in a grid, with empty cells rendered as an italic NULL, and buttons to copy the result as TSV or CSV or save it to a file.">
+           alt="dbboard running a JOIN across two tables. The sidebar lists the connection and its five tables; the editor holds the query; a note says the rows come from more than one table and so cannot be edited, with buttons to run the rows of readings or of stations instead; below it 119 rows are shown in a grid, with empty cells rendered as an italic NULL, and buttons to copy the result as TSV or CSV or save it to a file.">
       <figcaption>
         クエリを書いて Ctrl+Enter で実行し、結果を TSV・CSV・JSON で取り出せます。
         空のセルは何も表示しないのではなく <code>NULL</code> と出るので、値が無いことが
@@ -297,6 +297,8 @@
       JOIN も集計も計算した列もなければ編集できます。主キーを列に書き忘れても、dbboard が裏で一緒に読み、表には出さずに、そうしたことを表の上に書きます。
       主キーの無いテーブルでも、空欄にならない列の一意の索引があれば、それで行を特定して編集できます。
       そうでないときは、ダブルクリックを黙って断るのではなく、<b>どれに当たったのかを表の上に出します。</b>
+      JOIN や集計の結果なら、テーブルごとに「その結果の元になった行を 1 行ずつ読む」SQL も出します。
+      押すとエディタに入って実行され、その行は編集できます。
     </p>
 
     <h3>エディタから書き込みも、確認してから</h3>

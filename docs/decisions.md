@@ -15737,3 +15737,47 @@ README and both pages untouched, which turns "LP and README in the same
 change" from a habit into a gate. The check is text and git history only
 and needs no network. The `docs` job checks out full history, because it
 compares against the previous tag.
+
+## ADR-0185 — A join or a grouped result offers a statement whose rows can be edited (2026-12-16)
+
+**Context.** ADR-0183 reads a missing key behind a plain `SELECT`, because
+adding a column there changes no row. `DISTINCT`, `GROUP BY` and a join are
+different: a row on screen stands for several rows, or for rows of several
+tables, and no added column fixes that. Those results stay read-only with a
+reason (ADR-0180), and the reason was where the path ended — the person had
+to know how to write the statement that would be editable.
+
+**Decision.** For a statement refused only for grouping or for a join,
+`dbboard_core::rewrite_targets` lists the plain tables it read, and
+`rewritten_statement` builds, for one of them and its row key, a statement
+whose rows are that table's, one for one:
+
+- one table, grouped: `SELECT * FROM t [alias] WHERE <its WHERE>`, without
+  `DISTINCT`, `GROUP BY`, `HAVING` or `ORDER BY`;
+- a join (or several tables in `FROM`): `SELECT * FROM t WHERE key IN
+  (SELECT alias.key FROM <the same FROM and joins> WHERE <its WHERE>)`, with
+  a key of several columns compared as a row. Each row of `t` the join
+  touched comes once, however many partners it had.
+
+The original `LIMIT` stays on the outer statement (MySQL refuses one inside
+an `IN` subquery). `ORDER BY` and `HAVING` go, since they can name an
+aggregate or another table's column that is no longer selected. The edit
+verdict carries these as `rewrites` on its read-only arm, one per table with
+a row key, at most four. The window shows them as buttons under the reason;
+picking one puts the statement in the editor and runs it.
+
+**Alternatives.** *Run the rewrite automatically*, as ADR-0183 does: no —
+it returns different rows from what was asked, so it has to be a choice the
+person makes and can see. *Edit through the join* by writing each cell back
+to the table its column came from: it needs every table's key in the
+projection and a column-to-table mapping that aliases and expressions blur,
+and a mistake writes the wrong row. *Rewrite in the client*: the parser and
+the dialect rules live in `dbboard-core`.
+
+**Consequences.** The rewrites are themselves editable — a test asserts
+that `edit_source` accepts every one it builds — so a picked rewrite never
+lands on another read-only note. Dropping `HAVING` can show rows of groups
+the original filtered out; that is the price of reading rows instead of
+groups, and the statement is on screen before anything is edited. A `WITH`,
+a set operation and a subquery-only `FROM` get no offer.
+

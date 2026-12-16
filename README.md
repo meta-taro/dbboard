@@ -96,7 +96,9 @@ their key, the primary key or a unique index standing in for one; if the
 `SELECT` leaves it out, dbboard reads it too, keeps it out of sight and
 says so above the grid. Edits stay pending, highlighted, until
 you save or discard them. A result that cannot take edits says why above the
-grid.
+grid. For a join or a grouped query it also offers, for each table behind the
+result, a statement that reads that table's rows one for one; picking it puts
+the statement in the editor and runs it, and those rows take edits.
 
 ![A products table with one edited stock value waiting to be saved](docs/screenshots/edit-rows.png)
 

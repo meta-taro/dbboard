@@ -13,8 +13,8 @@
 
 use serde::Serialize;
 use sqlparser::ast::{
-    Expr, GroupByExpr, Ident, ObjectName, Query, SelectItem, SetExpr, Statement, TableFactor,
-    WildcardAdditionalOptions,
+    Expr, GroupByExpr, Ident, LimitClause, ObjectName, Query, Select, SelectItem, SetExpr,
+    Statement, TableFactor, WildcardAdditionalOptions,
 };
 use sqlparser::dialect::{Dialect, MySqlDialect, PostgreSqlDialect, SQLiteDialect};
 use sqlparser::parser::Parser;
@@ -142,14 +142,149 @@ pub fn keyed_statement(sql: &str, dialect: SqlDialect, missing: &[String]) -> Op
     let SetExpr::Select(select) = query.body.as_mut() else {
         return None;
     };
-    let quote = match dialect {
-        SqlDialect::MySql => '`',
-        SqlDialect::Postgres | SqlDialect::Sqlite => '"',
-    };
+    let quote = quote_for(dialect);
     select.projection.extend(missing.iter().map(|column| {
         SelectItem::UnnamedExpr(Expr::Identifier(Ident::with_quote(quote, column.clone())))
     }));
     Some(statements[0].to_string())
+}
+
+/// One table a read-only statement read, which an editable rewrite of the
+/// statement could be built around (ADR-0185).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RewriteTarget {
+    pub table: TableInfo,
+    /// What the statement calls it: its alias, or its name as written. Two
+    /// targets can share a table (a self-join) and are told apart by this.
+    pub label: String,
+}
+
+/// The tables a statement that [`edit_source`] refused for a join or for
+/// grouping read from, in the order it names them. Empty for anything else:
+/// a `WITH`, a set operation, a subquery in `FROM` alone, or a refusal for
+/// another reason, none of which a rewrite would make editable.
+#[must_use]
+pub fn rewrite_targets(sql: &str, dialect: SqlDialect) -> Vec<RewriteTarget> {
+    let Some((select, _)) = rewritable(sql, dialect) else {
+        return Vec::new();
+    };
+    relations(&select)
+        .filter_map(|relation| target_of(relation, dialect))
+        .map(|(table, label)| RewriteTarget { table, label })
+        .collect()
+}
+
+/// `sql` rewritten to read the rows of `target` behind its result, one row
+/// per row of the table, so that they can be edited (ADR-0185). `key` is the
+/// table's row key; `None` when it is empty or the target is not one of
+/// [`rewrite_targets`].
+///
+/// One table grouped: `SELECT * FROM t WHERE <its WHERE>`, without the
+/// grouping. A join: `SELECT * FROM t WHERE key IN (SELECT t.key FROM <the
+/// same joins> WHERE <its WHERE>)`, so each row of `t` the join touched comes
+/// once. `ORDER BY` and `HAVING` go, since they can name what is no longer
+/// selected; a `LIMIT` stays on the outer statement. The result is a
+/// different statement with different rows, so it is offered, never run
+/// unasked.
+#[must_use]
+pub fn rewritten_statement(
+    sql: &str,
+    dialect: SqlDialect,
+    target: &RewriteTarget,
+    key: &[String],
+) -> Option<String> {
+    let (select, limit) = rewritable(sql, dialect)?;
+    if key.is_empty() {
+        return None;
+    }
+    let relation = relations(&select).find(|r| {
+        target_of(r, dialect).is_some_and(|(t, l)| t == target.table && l == target.label)
+    })?;
+    let filter = select
+        .selection
+        .as_ref()
+        .map(|w| format!(" WHERE {w}"))
+        .unwrap_or_default();
+    let limit = limit.map(|l| l.to_string()).unwrap_or_default();
+    let single = select.from.len() == 1 && select.from[0].joins.is_empty();
+    if single {
+        return Some(format!("SELECT * FROM {relation}{filter}{limit}"));
+    }
+    let TableFactor::Table { name, alias, .. } = relation else {
+        return None;
+    };
+    let quote = quote_for(dialect);
+    let column = |k: &String| Ident::with_quote(quote, k.clone()).to_string();
+    let qualifier = alias
+        .as_ref()
+        .map_or_else(|| name.to_string(), |a| a.name.to_string());
+    let outer: Vec<String> = key.iter().map(column).collect();
+    let inner: Vec<String> = key
+        .iter()
+        .map(|k| format!("{qualifier}.{}", column(k)))
+        .collect();
+    let lhs = if outer.len() == 1 {
+        outer[0].clone()
+    } else {
+        format!("({})", outer.join(", "))
+    };
+    let from: Vec<String> = select.from.iter().map(ToString::to_string).collect();
+    Some(format!(
+        "SELECT * FROM {name} WHERE {lhs} IN (SELECT {} FROM {}{filter}){limit}",
+        inner.join(", "),
+        from.join(", "),
+    ))
+}
+
+/// The `SELECT` of a statement refused only for a join or for grouping, with
+/// its `LIMIT`.
+fn rewritable(sql: &str, dialect: SqlDialect) -> Option<(Select, Option<LimitClause>)> {
+    if !matches!(
+        edit_source(sql, dialect),
+        Err(NotEditable::Grouped | NotEditable::SeveralTables)
+    ) {
+        return None;
+    }
+    let statements = parse(sql, dialect).ok()?;
+    let [Statement::Query(query)] = statements.as_slice() else {
+        return None;
+    };
+    if query.with.is_some() || query.fetch.is_some() || !query.locks.is_empty() {
+        return None;
+    }
+    let SetExpr::Select(select) = query.body.as_ref() else {
+        return None;
+    };
+    if select.into.is_some() || select.from.is_empty() || !select.lateral_views.is_empty() {
+        return None;
+    }
+    Some((select.as_ref().clone(), query.limit_clause.clone()))
+}
+
+fn relations(select: &Select) -> impl Iterator<Item = &TableFactor> {
+    select
+        .from
+        .iter()
+        .flat_map(|t| std::iter::once(&t.relation).chain(t.joins.iter().map(|j| &j.relation)))
+}
+
+/// A plain table in `FROM`, with what the statement calls it.
+fn target_of(relation: &TableFactor, dialect: SqlDialect) -> Option<(TableInfo, String)> {
+    let table = table_of(relation, dialect).ok()?;
+    let TableFactor::Table { name, alias, .. } = relation else {
+        return None;
+    };
+    let label = alias
+        .as_ref()
+        .map_or_else(|| name.to_string(), |a| a.name.value.clone());
+    Some((table, label))
+}
+
+fn quote_for(dialect: SqlDialect) -> char {
+    match dialect {
+        SqlDialect::MySql => '`',
+        SqlDialect::Postgres | SqlDialect::Sqlite => '"',
+    }
 }
 
 fn parse(sql: &str, dialect: SqlDialect) -> Result<Vec<Statement>, NotEditable> {
@@ -520,5 +655,147 @@ mod tests {
     fn reasons_serialise_as_kebab_case_codes() {
         let json = serde_json::to_string(&NotEditable::KeyNotSelected).unwrap();
         assert_eq!(json, "\"key-not-selected\"");
+    }
+
+    fn rewrites(sql: &str, key: &[&str]) -> Vec<(String, String)> {
+        let key: Vec<String> = key.iter().map(ToString::to_string).collect();
+        rewrite_targets(sql, SqlDialect::Postgres)
+            .iter()
+            .map(|t| {
+                let rewritten = rewritten_statement(sql, SqlDialect::Postgres, t, &key).expect(sql);
+                (t.label.clone(), rewritten)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_grouped_table_is_rewritten_to_the_rows_behind_it() {
+        assert_eq!(
+            rewrites(
+                "SELECT DISTINCT city FROM shops WHERE open ORDER BY city LIMIT 50",
+                &["id"]
+            ),
+            [(
+                "shops".into(),
+                "SELECT * FROM shops WHERE open LIMIT 50".into()
+            )]
+        );
+        assert_eq!(
+            rewrites(
+                "SELECT city, count(*) FROM shops s GROUP BY city HAVING count(*) > 1",
+                &["id"]
+            ),
+            [("s".into(), "SELECT * FROM shops s".into())]
+        );
+    }
+
+    #[test]
+    fn a_join_offers_each_table_read_through_its_key() {
+        let sql = "SELECT o.id, c.name FROM orders o JOIN customers c ON c.id = o.customer_id \
+                   WHERE c.vip ORDER BY o.id DESC LIMIT 100";
+        let got = rewrites(sql, &["id"]);
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[0].0, "o");
+        assert_eq!(
+            got[0].1,
+            "SELECT * FROM orders WHERE \"id\" IN (SELECT o.\"id\" FROM orders o \
+             JOIN customers c ON c.id = o.customer_id WHERE c.vip) LIMIT 100"
+        );
+        assert_eq!(got[1].0, "c");
+        assert!(got[1]
+            .1
+            .starts_with("SELECT * FROM customers WHERE \"id\" IN (SELECT c.\"id\""));
+    }
+
+    #[test]
+    fn every_rewrite_is_itself_editable() {
+        for sql in [
+            "SELECT DISTINCT a FROM t",
+            "SELECT * FROM a, b WHERE a.x = b.y",
+            "SELECT * FROM t a JOIN t b ON a.parent = b.id",
+            "SELECT a.k1, count(*) FROM a JOIN b ON a.k1 = b.k1 GROUP BY a.k1",
+        ] {
+            for (_, rewritten) in rewrites(sql, &["k1", "k2"]) {
+                assert!(source(&rewritten).is_ok(), "{sql} -> {rewritten}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_key_of_several_columns_is_compared_as_a_row() {
+        let got = rewrites("SELECT * FROM a JOIN b USING (k)", &["k1", "k2"]);
+        assert!(
+            got[0]
+                .1
+                .contains("(\"k1\", \"k2\") IN (SELECT a.\"k1\", a.\"k2\" FROM"),
+            "{}",
+            got[0].1
+        );
+    }
+
+    #[test]
+    fn a_self_join_offers_both_sides_by_alias() {
+        let got = rewrites(
+            "SELECT * FROM staff e JOIN staff m ON e.manager = m.id",
+            &["id"],
+        );
+        let labels: Vec<&str> = got.iter().map(|(l, _)| l.as_str()).collect();
+        assert_eq!(labels, ["e", "m"]);
+        assert!(got[1]
+            .1
+            .contains("SELECT m.\"id\" FROM staff e JOIN staff m"));
+    }
+
+    #[test]
+    fn mysql_quotes_with_backticks() {
+        let sql = "SELECT * FROM a JOIN b ON a.id = b.a_id";
+        let targets = rewrite_targets(sql, SqlDialect::MySql);
+        let got = rewritten_statement(sql, SqlDialect::MySql, &targets[1], &["id".into()]).unwrap();
+        assert_eq!(
+            got,
+            "SELECT * FROM b WHERE `id` IN (SELECT b.`id` FROM a JOIN b ON a.id = b.a_id)"
+        );
+    }
+
+    #[test]
+    fn nothing_is_offered_where_a_rewrite_would_not_help() {
+        for sql in [
+            "SELECT * FROM t",
+            "SELECT id + 1 FROM t",
+            "WITH x AS (SELECT 1) SELECT * FROM x JOIN t ON true",
+            "SELECT a FROM t UNION SELECT a FROM u",
+            "SELECT * FROM (SELECT 1) s, (SELECT 2) u",
+            "not sql",
+        ] {
+            assert!(
+                rewrite_targets(sql, SqlDialect::Postgres).is_empty(),
+                "{sql}"
+            );
+        }
+        // A subquery joined to a table: only the table is offered.
+        let mixed = rewrite_targets(
+            "SELECT * FROM (SELECT 1 AS id) s JOIN t ON t.id = s.id",
+            SqlDialect::Postgres,
+        );
+        assert_eq!(mixed.len(), 1);
+        assert_eq!(mixed[0].label, "t");
+    }
+
+    #[test]
+    fn no_key_or_a_stranger_target_gives_nothing() {
+        let sql = "SELECT DISTINCT a FROM t";
+        let target = &rewrite_targets(sql, SqlDialect::Postgres)[0];
+        assert_eq!(
+            rewritten_statement(sql, SqlDialect::Postgres, target, &[]),
+            None
+        );
+        let stranger = RewriteTarget {
+            table: TableInfo::unqualified("u"),
+            label: "u".into(),
+        };
+        assert_eq!(
+            rewritten_statement(sql, SqlDialect::Postgres, &stranger, &["id".into()]),
+            None
+        );
     }
 }
