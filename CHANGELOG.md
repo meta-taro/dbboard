@@ -9,6 +9,29 @@ public API is the HTTP contract in
 
 ## [Unreleased]
 
+## [0.31.0] — 2026-12-16 — A join or a grouped query offers an editable rewrite
+
+### Added
+
+- **A join or a grouped result offers a statement whose rows can be
+  edited.** Under the read-only note, each table the query read gets a
+  button: for a grouped query on one table, its rows behind the groups
+  (`SELECT * FROM t WHERE …`, without the grouping); for a join, the rows of
+  that table the join touched (`… WHERE key IN (SELECT t.key FROM <the same
+  joins> …)`). Picking one puts the statement in the editor and runs it, so
+  what runs is on screen and the original stays in History. Nothing runs
+  until it is picked, and a table without a row key is not offered
+  (ADR-0185).
+
+### Fixed
+
+- **The download page's checksum example names the installer that is
+  actually published.** It still named a v0.17.0 file under a prefix no
+  release has used since; it now reads `dbboard_<version>_x64-setup.exe`.
+  A release is now refused while the README or the page names another
+  version's installer, links an older release, shows a missing image, or
+  was not updated for a release that adds something (ADR-0184).
+
 ## [0.30.0] — 2026-12-15 — A query that left out its key is still editable
 
 ### Added

@@ -154,6 +154,16 @@ reason to put a release off:
 node scripts/release-cut.mjs        # or: … release-cut.mjs 0.12.0
 ```
 
+Before it edits anything it runs `node scripts/release-docs.mjs`, which
+refuses a version the README and the download page do not yet describe: an
+installer named for another version, a download link to an older release, a
+missing image, or a release that adds or changes something without touching
+the README and both language versions of the page (say why in the changelog
+section with `<!-- docs-unchanged: … -->` when that is right). It also lists
+each screenshot with the release it was last taken for — whether a picture
+still shows the current screens is the one part a person has to judge.
+`release.yml` runs the same check before it publishes (ADR-0184).
+
 It rewrites the changelog heading, the workspace version, both manifests
 and `server.json` (the MCP Registry listing, ADR-0168),
 then prints what is left: `cargo check` to move `Cargo.lock`, the commit, and

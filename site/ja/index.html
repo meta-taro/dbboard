@@ -201,8 +201,8 @@
          and asking someone to click through a SmartScreen warning for an app
          they have never seen is asking a lot. -->
     <figure class="hero">
-      <img class="shot" src="../screenshots/query-light.png" width="1360" height="860"
-           alt="dbboard running a JOIN across two tables. The sidebar lists the connection and its three tables; the editor holds the query; below it 119 rows are shown in a grid, with empty cells rendered as an italic NULL, and buttons to copy the result as TSV or CSV or save it to a file.">
+      <img class="shot" src="../screenshots/query-light.png" width="1280" height="800"
+           alt="dbboard running a JOIN across two tables. The sidebar lists the connection and its five tables; the editor holds the query; a note says the rows come from more than one table and so cannot be edited, with buttons to run the rows of readings or of stations instead; below it 119 rows are shown in a grid, with empty cells rendered as an italic NULL, and buttons to copy the result as TSV or CSV or save it to a file.">
       <figcaption>
         クエリを書いて Ctrl+Enter で実行し、結果を TSV・CSV・JSON で取り出せます。
         空のセルは何も表示しないのではなく <code>NULL</code> と出るので、値が無いことが
@@ -230,7 +230,7 @@
 
     <h2>どんな画面か</h2>
     <figure>
-      <img class="shot" src="../screenshots/structure-light.png" width="1360" height="620"
+      <img class="shot" src="../screenshots/structure-light.png" width="1280" height="560"
            alt="The structure view of a table: seven columns listed with their type, whether they accept NULL, which one is the primary key, and their default, plus a free-text note against each. Below the columns, a relationships section shows the foreign key from this table to another.">
       <figcaption>
         各テーブルのカラム、型、NULL の可否、キー、外部キー。
@@ -239,7 +239,7 @@
       </figcaption>
     </figure>
     <figure>
-      <img class="shot" src="../screenshots/query-dark.png" width="1360" height="860"
+      <img class="shot" src="../screenshots/query-dark.png" width="1280" height="800"
            alt="The same query and result grid in dark theme, with the interface language set to English.">
       <figcaption>
         ライト、ダーク、あるいは OS の設定どおり。
@@ -297,6 +297,8 @@
       JOIN も集計も計算した列もなければ編集できます。主キーを列に書き忘れても、dbboard が裏で一緒に読み、表には出さずに、そうしたことを表の上に書きます。
       主キーの無いテーブルでも、空欄にならない列の一意の索引があれば、それで行を特定して編集できます。
       そうでないときは、ダブルクリックを黙って断るのではなく、<b>どれに当たったのかを表の上に出します。</b>
+      JOIN や集計の結果なら、テーブルごとに「その結果の元になった行を 1 行ずつ読む」SQL も出します。
+      押すとエディタに入って実行され、その行は編集できます。
     </p>
 
     <h3>エディタから書き込みも、確認してから</h3>
@@ -345,7 +347,7 @@
 sha256sum -c SHA256SUMS.txt
 
 # Windows PowerShell
-(Get-FileHash .\dbboard-desktop_0.17.0_x64-setup.exe -Algorithm SHA256).Hash</pre>
+(Get-FileHash .\dbboard_&lt;version&gt;_x64-setup.exe -Algorithm SHA256).Hash</pre>
     <p id="checksums-link" class="meta"></p>
 
     <h2>AI エージェントから使う</h2>

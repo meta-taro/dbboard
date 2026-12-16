@@ -207,6 +207,8 @@ const de: Partial<Record<MessageKey, string>> = {
   "edit-saving": "Wird gespeichert…",
   "edit-saved": "{ $count } Zeile(n) gespeichert",
   "edit-key-added": "dbboard hat zusätzlich { $columns } gelesen, das die Abfrage weglässt, damit Änderungen die richtige Zeile treffen. Es wird nicht angezeigt.",
+  "edit-rewrite-offer": "Zum Bearbeiten stattdessen die Zeilen einer Tabelle ausführen:",
+  "edit-rewrite-run": "Zeilen von { $table }",
   "editor-write-title": "Diese Anweisung ausführen?",
   "editor-write-data": "Sie ändert Zeilen, und dbboard kann das nicht rückgängig machen.",
   "editor-write-schema": "Sie ändert die Struktur der Datenbank, und dbboard kann das nicht rückgängig machen.",

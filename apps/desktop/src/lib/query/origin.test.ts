@@ -5,6 +5,8 @@ import {
   belongsTo,
   browseReason,
   editContextFor,
+  rewriteName,
+  rewritesFrom,
   setupFromVerdict,
   type ResultOrigin,
 } from './origin';
@@ -104,7 +106,7 @@ describe('a hand-written query (ADR-0180)', () => {
   });
 
   it('carries the reason the server gave when it is read-only', () => {
-    expect(setupFromVerdict({ verdict: 'read_only', reason: 'several-tables' })).toEqual({
+    expect(setupFromVerdict({ verdict: 'read_only', reason: 'several-tables', rewrites: [] })).toEqual({
       table: null,
       schema: null,
       key: [],
@@ -127,5 +129,38 @@ describe('a browse', () => {
   it('has no reason once its key is known, or before it has a table', () => {
     expect(browseReason(products, ['id'])).toBeNull();
     expect(browseReason(null, [])).toBeNull();
+  });
+});
+
+describe('rewritesFrom', () => {
+  const rewrite = { table: products, label: 'p', sql: 'SELECT * FROM products' };
+
+  it('offers what the server built for a read-only result', () => {
+    expect(rewritesFrom({ verdict: 'read_only', reason: 'grouped', rewrites: [rewrite] })).toEqual([
+      rewrite,
+    ]);
+  });
+
+  it('offers nothing for editable rows, a failed check, or an older server', () => {
+    expect(rewritesFrom(null)).toEqual([]);
+    expect(
+      rewritesFrom({
+        verdict: 'editable',
+        table: products,
+        schema: { table: products, columns: [], primary_key: ['id'] } as unknown as TableSchema,
+        key: ['id'],
+        added: [],
+        keyed_sql: null,
+      }),
+    ).toEqual([]);
+    const older = { verdict: 'read_only', reason: 'grouped' } as unknown as Parameters<typeof rewritesFrom>[0];
+    expect(rewritesFrom(older)).toEqual([]);
+  });
+});
+
+describe('rewriteName', () => {
+  it('names the table, with the alias when the statement used one', () => {
+    expect(rewriteName({ table: products, label: 'products', sql: '' })).toBe('products');
+    expect(rewriteName({ table: products, label: 'p', sql: '' })).toBe('products (p)');
   });
 });

@@ -203,8 +203,8 @@
          and asking someone to click through a SmartScreen warning for an app
          they have never seen is asking a lot. -->
     <figure class="hero">
-      <img class="shot" src="screenshots/query-light.png" width="1360" height="860"
-           alt="dbboard running a JOIN across two tables. The sidebar lists the connection and its three tables; the editor holds the query; below it 119 rows are shown in a grid, with empty cells rendered as an italic NULL, and buttons to copy the result as TSV or CSV or save it to a file.">
+      <img class="shot" src="screenshots/query-light.png" width="1280" height="800"
+           alt="dbboard running a JOIN across two tables. The sidebar lists the connection and its five tables; the editor holds the query; a note says the rows come from more than one table and so cannot be edited, with buttons to run the rows of readings or of stations instead; below it 119 rows are shown in a grid, with empty cells rendered as an italic NULL, and buttons to copy the result as TSV or CSV or save it to a file.">
       <figcaption>
         Write a query, run it with Ctrl+Enter, and take the result out as TSV,
         CSV or JSON. Empty cells are shown as <code>NULL</code> rather than as
@@ -233,7 +233,7 @@
 
     <h2>A look around</h2>
     <figure>
-      <img class="shot" src="screenshots/structure-light.png" width="1360" height="620"
+      <img class="shot" src="screenshots/structure-light.png" width="1280" height="560"
            alt="The structure view of a table: seven columns listed with their type, whether they accept NULL, which one is the primary key, and their default, plus a free-text note against each. Below the columns, a relationships section shows the foreign key from this table to another.">
       <figcaption>
         Every table's columns, types, nullability, keys and foreign keys —
@@ -242,7 +242,7 @@
       </figcaption>
     </figure>
     <figure>
-      <img class="shot" src="screenshots/query-dark.png" width="1360" height="860"
+      <img class="shot" src="screenshots/query-dark.png" width="1280" height="800"
            alt="The same query and result grid in dark theme, with the interface language set to English.">
       <figcaption>
         Light, dark, or whatever the OS is set to. The interface is
@@ -307,7 +307,10 @@
       so above the grid. A table without a primary key works too when a
       unique index over columns that cannot be empty keys it. When the rows
       do not qualify, the grid says which rule they missed instead of quietly
-      refusing a double-click.
+      refusing a double-click. For a join or a grouped query it also offers,
+      per table, a statement that reads that table's rows behind the result
+      one for one; pick it and it goes into the editor and runs, and those
+      rows take edits.
     </p>
 
     <h3>Write from the editor, after one look</h3>
@@ -359,7 +362,7 @@
 sha256sum -c SHA256SUMS.txt
 
 # Windows PowerShell
-(Get-FileHash .\dbboard-desktop_0.17.0_x64-setup.exe -Algorithm SHA256).Hash</pre>
+(Get-FileHash .\dbboard_&lt;version&gt;_x64-setup.exe -Algorithm SHA256).Hash</pre>
     <p id="checksums-link" class="meta"></p>
 
     <h2>Use it from an AI agent</h2>

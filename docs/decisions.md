@@ -15700,3 +15700,84 @@ since the variant grew.
 
 **Not in this decision.** Offering a rewritten statement for joins and
 grouped queries, the other item ADR-0180 left open.
+
+## ADR-0184 — A release is refused until the README and the download page describe it (2026-12-15)
+
+**Context.** The README and the download page are what a person reads
+before installing, and nothing tied them to a release. The page's checksum
+example named `dbboard-desktop_0.17.0_x64-setup.exe` thirteen releases
+after that prefix stopped being used; its screenshots were last taken for
+v0.8.0. Each was the kind of thing someone would have fixed had they
+looked, and "remember to look" is what had been failing.
+
+**Decision.** `scripts/release-docs.mjs` checks the three reader-facing
+documents (`README.md`, `site/index.html`, `site/ja/index.html`) against the
+version being released, and both ends of a release run it:
+`release-cut.mjs` before it edits anything, and a `docs` job in
+`release.yml` that `publish` waits on, so a tag pushed without the script
+still does not publish. It refuses:
+
+- an installer file name carrying another version, or a prefix other than
+  the `dbboard_` the release workflow produces (`<version>` is accepted);
+- a link to a specific older release instead of `/releases/latest`, the
+  release list, or this version's own release;
+- an image the document shows that is not in the repository;
+- a release whose changelog section has `### Added` or `### Changed` while
+  any of the three documents is unchanged since the previous tag. A release
+  that changes nothing a reader would see says so in its section with
+  `<!-- docs-unchanged: why -->`; an empty reason does not count.
+
+Whether a screenshot still shows the current screens cannot be decided by
+a script. The check prints each screenshot with the release it was last
+taken for, so the person cutting the release reads a list rather than
+having to remember.
+
+**Consequences.** A release that adds a feature cannot go out with the
+README and both pages untouched, which turns "LP and README in the same
+change" from a habit into a gate. The check is text and git history only
+and needs no network. The `docs` job checks out full history, because it
+compares against the previous tag.
+
+## ADR-0185 — A join or a grouped result offers a statement whose rows can be edited (2026-12-16)
+
+**Context.** ADR-0183 reads a missing key behind a plain `SELECT`, because
+adding a column there changes no row. `DISTINCT`, `GROUP BY` and a join are
+different: a row on screen stands for several rows, or for rows of several
+tables, and no added column fixes that. Those results stay read-only with a
+reason (ADR-0180), and the reason was where the path ended — the person had
+to know how to write the statement that would be editable.
+
+**Decision.** For a statement refused only for grouping or for a join,
+`dbboard_core::rewrite_targets` lists the plain tables it read, and
+`rewritten_statement` builds, for one of them and its row key, a statement
+whose rows are that table's, one for one:
+
+- one table, grouped: `SELECT * FROM t [alias] WHERE <its WHERE>`, without
+  `DISTINCT`, `GROUP BY`, `HAVING` or `ORDER BY`;
+- a join (or several tables in `FROM`): `SELECT * FROM t WHERE key IN
+  (SELECT alias.key FROM <the same FROM and joins> WHERE <its WHERE>)`, with
+  a key of several columns compared as a row. Each row of `t` the join
+  touched comes once, however many partners it had.
+
+The original `LIMIT` stays on the outer statement (MySQL refuses one inside
+an `IN` subquery). `ORDER BY` and `HAVING` go, since they can name an
+aggregate or another table's column that is no longer selected. The edit
+verdict carries these as `rewrites` on its read-only arm, one per table with
+a row key, at most four. The window shows them as buttons under the reason;
+picking one puts the statement in the editor and runs it.
+
+**Alternatives.** *Run the rewrite automatically*, as ADR-0183 does: no —
+it returns different rows from what was asked, so it has to be a choice the
+person makes and can see. *Edit through the join* by writing each cell back
+to the table its column came from: it needs every table's key in the
+projection and a column-to-table mapping that aliases and expressions blur,
+and a mistake writes the wrong row. *Rewrite in the client*: the parser and
+the dialect rules live in `dbboard-core`.
+
+**Consequences.** The rewrites are themselves editable — a test asserts
+that `edit_source` accepts every one it builds — so a picked rewrite never
+lands on another read-only note. Dropping `HAVING` can show rows of groups
+the original filtered out; that is the price of reading rows instead of
+groups, and the statement is on screen before anything is edited. A `WITH`,
+a set operation and a subquery-only `FROM` get no offer.
+
