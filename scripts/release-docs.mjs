@@ -165,7 +165,10 @@ export function releaseDocProblems({ version, read, exists, changelog, changed }
 
 /** Run the checks against the working tree. Returns the problems, and prints the screenshot ages. */
 export function checkWorkingTree(root, version, log = console.log) {
-  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  // stderr is dropped: `describe --contains` on a commit no tag holds yet
+  // prints "fatal:" there, and that case is reported on its own line.
+  const git = (...args) =>
+    execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   const read = (p) => readFileSync(join(root, p), "utf8");
   const tags = git("tag", "--list", "v*").split("\n").filter(Boolean);
   const prev = previousTag(tags, version);

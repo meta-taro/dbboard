@@ -228,7 +228,18 @@ export type EditVerdict =
       added: string[];
       keyed_sql: string | null;
     }
-  | { verdict: 'read_only'; reason: NotEditable };
+  | {
+      verdict: 'read_only';
+      reason: NotEditable;
+      // Statements that read the rows behind a join or a grouped result one
+      // table row at a time, so they can be edited (ADR-0185). Offered,
+      // never run unasked.
+      rewrites: Rewrite[];
+    };
+
+// One table behind a read-only result, and the statement whose rows from it
+// would take edits. `label` is what the statement called the table.
+export type Rewrite = { table: TableInfo; label: string; sql: string };
 
 // A table's schema and the columns an edit to one of its rows keys on: the
 // primary key, or a unique index over non-null columns standing in for a

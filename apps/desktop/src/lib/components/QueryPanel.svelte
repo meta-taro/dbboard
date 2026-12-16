@@ -11,6 +11,7 @@
     editVerdict,
     configPath,
     type QueryOutput,
+    type Rewrite,
     type TableInfo,
     type WriteEffect,
   } from '$lib/api';
@@ -34,6 +35,8 @@
     browseReason,
     editContextFor,
     readOnly,
+    rewriteName,
+    rewritesFrom,
     setupFromVerdict,
     type ReadOnlyReason,
     type ResultOrigin,
@@ -134,6 +137,10 @@
   // Key columns dbboard read behind a statement that left them out, so its
   // rows can be saved (ADR-0183). In the rows, never on screen.
   let hiddenKey = $state<string[]>([]);
+  // Statements that would make a join's or a grouped query's rows editable,
+  // one per table behind them (ADR-0185). Shown under the reason; run only
+  // when the person picks one.
+  let rewrites = $state<Rewrite[]>([]);
   // Read-only rows always say why: without it a refused double-click looks
   // like a bug, and was reported as one.
   const readOnlyReason = $derived(
@@ -167,6 +174,7 @@
     editEnums = {};
     handReason = null;
     hiddenKey = [];
+    rewrites = [];
   }
   // Keyset paging over a browsed table (ADR-0145). The trail of cursors and
   // what the pager may offer are decided in `$lib/query/pages`, which is where
@@ -221,6 +229,7 @@
     editEnums = {};
     handReason = null;
     hiddenKey = [];
+    rewrites = [];
     const statement = sql;
     cursors = firstTrail();
     pageIndex = 0;
@@ -286,6 +295,7 @@
     }
     if (resultOrigin !== origin) return;
     let setup = setupFromVerdict(verdict);
+    rewrites = rewritesFrom(verdict);
     if (setup.keyedSql) {
       // The key was only left out of the columns (ADR-0183): read the same
       // rows again with it, and keep it out of sight. If that read fails the
@@ -303,6 +313,14 @@
     editPk = setup.key;
     editEnums = setup.schema ? enumColumns(setup.schema.columns) : {};
     handReason = setup.reason;
+  }
+
+  // ADR-0185: the person chose to edit one table's rows behind a read-only
+  // result. The rewrite goes into the editor before it runs, so what runs is
+  // on screen; the statement they wrote is still in History.
+  function runRewrite(rewrite: Rewrite) {
+    setSql(rewrite.sql);
+    void run();
   }
 
   // The Run button and history replay run the statement as written; its rows
@@ -384,6 +402,7 @@
     editTable = table;
     handReason = null;
     hiddenKey = [];
+    rewrites = [];
     const limit = rowLimit;
     runStatus.begin();
     try {
@@ -627,7 +646,25 @@
   {#if result}
     <div class="result">
       {#if readOnlyReason}
-        <p class="readonly-note" role="note">{i18n.t(`edit-readonly-${readOnlyReason}`)}</p>
+        <p class="readonly-note" role="note">
+          {i18n.t(`edit-readonly-${readOnlyReason}`)}
+          {#if !browsing && rewrites.length > 0}
+            <span class="rewrites">
+              {i18n.t('edit-rewrite-offer')}
+              {#each rewrites as rewrite (rewrite.label)}
+                <button
+                  type="button"
+                  class="rewrite"
+                  title={rewrite.sql}
+                  disabled={busy}
+                  onclick={() => runRewrite(rewrite)}
+                >
+                  {i18n.t('edit-rewrite-run', { table: rewriteName(rewrite) })}
+                </button>
+              {/each}
+            </span>
+          {/if}
+        </p>
       {:else if hiddenKey.length > 0 && editContext}
         <p class="readonly-note" role="note">
           {i18n.t('edit-key-added', { columns: hiddenKey.join(', ') })}
@@ -927,6 +964,17 @@
 
   /* Why a browsed table isn't editable — a table with no declared primary key
      has no safe row key, so it stays read-only (parity with the egui editor). */
+  .rewrites {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-left: 6px;
+  }
+  .rewrite {
+    padding: 1px 8px;
+    font-size: var(--text-hint);
+  }
   .readonly-note {
     margin: 0;
     padding: 6px 10px;

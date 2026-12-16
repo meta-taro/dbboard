@@ -207,6 +207,8 @@ const ru: Partial<Record<MessageKey, string>> = {
   "edit-saving": "Сохранение…",
   "edit-saved": "Сохранено строк: { $count }",
   "edit-key-added": "dbboard также прочитал { $columns }, которых нет в запросе, чтобы знать, в какую строку сохранять правки. Они не показываются.",
+  "edit-rewrite-offer": "Чтобы редактировать, выполните вместо этого строки одной таблицы:",
+  "edit-rewrite-run": "Строки { $table }",
   "editor-write-title": "Выполнить эту инструкцию?",
   "editor-write-data": "Она изменяет строки, и dbboard не сможет это отменить.",
   "editor-write-schema": "Она изменяет структуру базы данных, и dbboard не сможет это отменить.",

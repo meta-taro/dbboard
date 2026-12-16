@@ -1,7 +1,7 @@
 // Where the rows on screen came from, and what that allows. Pure, so the rule
 // that an edit goes back to the rows' own connection is unit-tested
 // (origin.test.ts) instead of living in a `$derived` in the query panel.
-import type { EditVerdict, NotEditable, TableInfo, TableSchema } from '$lib/api';
+import type { EditVerdict, NotEditable, Rewrite, TableInfo, TableSchema } from '$lib/api';
 import type { EditContext } from '$lib/grid/edit';
 
 /** The connection, and the database within it (ADR-0162), that a result was
@@ -69,6 +69,19 @@ export function setupFromVerdict(verdict: EditVerdict | null): EditSetup {
     };
   }
   return readOnly(verdict.reason);
+}
+
+/** The editable rewrites offered for a read-only result (ADR-0185): none for
+ *  editable rows, a failed check, or a server from before they existed. */
+export function rewritesFrom(verdict: EditVerdict | null): Rewrite[] {
+  return verdict?.verdict === 'read_only' ? (verdict.rewrites ?? []) : [];
+}
+
+/** How a rewrite's button names its table: by name, with the alias the
+ *  statement used when it differs, so a self-join's two sides stay apart. */
+export function rewriteName(rewrite: Rewrite): string {
+  const name = rewrite.table.name;
+  return rewrite.label === name ? name : `${name} (${rewrite.label})`;
 }
 
 /** A setup that takes no edits, for `reason`. */

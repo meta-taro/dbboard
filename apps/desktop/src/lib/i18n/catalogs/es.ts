@@ -207,6 +207,8 @@ const es: Partial<Record<MessageKey, string>> = {
   "edit-saving": "Guardando…",
   "edit-saved": "Fila(s) guardada(s): { $count }",
   "edit-key-added": "dbboard también leyó { $columns }, que la consulta omitía, para saber en qué fila guardar los cambios. No se muestra.",
+  "edit-rewrite-offer": "Para editar, ejecuta en su lugar las filas de una tabla:",
+  "edit-rewrite-run": "Filas de { $table }",
   "editor-write-title": "¿Ejecutar esta sentencia?",
   "editor-write-data": "Cambia filas y dbboard no puede deshacerlo.",
   "editor-write-schema": "Cambia la estructura de la base de datos y dbboard no puede deshacerlo.",

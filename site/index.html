@@ -204,7 +204,7 @@
          they have never seen is asking a lot. -->
     <figure class="hero">
       <img class="shot" src="screenshots/query-light.png" width="1280" height="800"
-           alt="dbboard running a JOIN across two tables. The sidebar lists the connection and its five tables; the editor holds the query; a note says the rows come from more than one table and so cannot be edited; below it 119 rows are shown in a grid, with empty cells rendered as an italic NULL, and buttons to copy the result as TSV or CSV or save it to a file.">
+           alt="dbboard running a JOIN across two tables. The sidebar lists the connection and its five tables; the editor holds the query; a note says the rows come from more than one table and so cannot be edited, with buttons to run the rows of readings or of stations instead; below it 119 rows are shown in a grid, with empty cells rendered as an italic NULL, and buttons to copy the result as TSV or CSV or save it to a file.">
       <figcaption>
         Write a query, run it with Ctrl+Enter, and take the result out as TSV,
         CSV or JSON. Empty cells are shown as <code>NULL</code> rather than as
@@ -307,7 +307,10 @@
       so above the grid. A table without a primary key works too when a
       unique index over columns that cannot be empty keys it. When the rows
       do not qualify, the grid says which rule they missed instead of quietly
-      refusing a double-click.
+      refusing a double-click. For a join or a grouped query it also offers,
+      per table, a statement that reads that table's rows behind the result
+      one for one; pick it and it goes into the editor and runs, and those
+      rows take edits.
     </p>
 
     <h3>Write from the editor, after one look</h3>

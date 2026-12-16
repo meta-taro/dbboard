@@ -10,8 +10,8 @@
 //! person's screen, and an agent edits through `run_write` instead.
 
 use dbboard_core::{
-    dialect_for_adapter_id, edit_source, keyed_statement, row_key, DatabaseAdapter, NotEditable,
-    TableInfo, TableSchema,
+    dialect_for_adapter_id, edit_source, keyed_statement, rewrite_targets, rewritten_statement,
+    row_key, DatabaseAdapter, NotEditable, SqlDialect, TableInfo, TableSchema,
 };
 use serde::Serialize;
 
@@ -38,8 +38,26 @@ pub enum EditVerdict {
     },
     ReadOnly {
         reason: NotEditable,
+        /// Statements that read the rows behind this result one row per
+        /// table row, so they can be edited (ADR-0185). Offered to the
+        /// person, never run unasked. Empty when none can be built.
+        rewrites: Vec<Rewrite>,
     },
 }
+
+/// A statement that would make the rows of one table behind a read-only
+/// result editable.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Rewrite {
+    pub table: TableInfo,
+    /// What the statement calls the table: its alias, or its name.
+    pub label: String,
+    pub sql: String,
+}
+
+/// A join of more tables than this offers rewrites for the first few only:
+/// each one costs a describe, and the grid's note has room for a handful.
+const MAX_REWRITES: usize = 4;
 
 impl McpService {
     /// Read `sql` and say whether the rows it returned can be written back.
@@ -55,15 +73,25 @@ impl McpService {
         sql: &str,
     ) -> Result<EditVerdict, ServiceError> {
         let adapter = self.adapter_for_target(target.into()).await?;
-        let read_only = |reason| Ok(EditVerdict::ReadOnly { reason });
+        let read_only = |reason| {
+            Ok(EditVerdict::ReadOnly {
+                reason,
+                rewrites: Vec::new(),
+            })
+        };
         let Some(dialect) = dialect_for_adapter_id(adapter.id()) else {
             return read_only(NotEditable::NoDialect);
         };
+        let can_describe = adapter.capabilities().has_describe_table;
         let source = match edit_source(sql, dialect) {
             Ok(source) => source,
+            Err(reason) if can_describe => {
+                let rewrites = rewrites(adapter.as_ref(), sql, dialect).await;
+                return Ok(EditVerdict::ReadOnly { reason, rewrites });
+            }
             Err(reason) => return read_only(reason),
         };
-        if !adapter.capabilities().has_describe_table {
+        if !can_describe {
             return read_only(NotEditable::NoPrimaryKey);
         }
         let EditTable { schema, key } = edit_table(adapter.as_ref(), &source.table).await?;
@@ -111,6 +139,26 @@ impl McpService {
 pub struct EditTable {
     pub schema: TableSchema,
     pub key: Vec<String>,
+}
+
+/// The editable rewrites of a read-only `sql`, one per table it read that
+/// has a row key. A table that cannot be described is left out rather than
+/// failing the verdict: the reason still stands without it.
+async fn rewrites(adapter: &dyn DatabaseAdapter, sql: &str, dialect: SqlDialect) -> Vec<Rewrite> {
+    let mut out = Vec::new();
+    for target in rewrite_targets(sql, dialect).into_iter().take(MAX_REWRITES) {
+        let Ok(EditTable { key, .. }) = edit_table(adapter, &target.table).await else {
+            continue;
+        };
+        if let Some(sql) = rewritten_statement(sql, dialect, &target, &key) {
+            out.push(Rewrite {
+                table: target.table,
+                label: target.label,
+                sql,
+            });
+        }
+    }
+    out
 }
 
 /// Indexes are read only when the table has no primary key, and only from an
