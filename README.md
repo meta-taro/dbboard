@@ -100,6 +100,12 @@ grid. For a join or a grouped query it also offers, for each table behind the
 result, a statement that reads that table's rows one for one; picking it puts
 the statement in the editor and runs it, and those rows take edits.
 
+**From the keyboard, at any size.** Tab into the result grid and the arrow
+keys move a cell cursor; Enter edits, Space selects the row, and each column
+header is a button that sorts. Ctrl/Cmd with `+` and `−` zooms the window.
+Every colour of text meets WCAG 2.2 AA contrast in both themes, checked by
+a test rather than by eye, and reduced motion is honoured.
+
 ![A products table with one edited stock value waiting to be saved](docs/screenshots/edit-rows.png)
 
 **Light or dark, in your language.** The theme follows the system or stays

@@ -34,10 +34,10 @@ theme. Values are the ones in `tokens.css` (ADR-0056).
 | `bg.code` | Inline code (`code_bg_color`) | `#12141C` | `#FAFBFC` |
 | `border` | Separators, hairlines | `#282C39` | `#E2E4EC` |
 | `border.strong` | Hovered edge | `#333849` | `#D3D6E0` |
-| `accent` | Primary action, links, selection | `#6366F1` | `#4F46E5` |
-| `danger` | Destructive, errors | `#F87171` | `#DC2626` |
-| `warning` | Caution, slow queries | `#FBBF24` | `#B45309` |
-| `success` | Healthy connection, OK | `#34D399` | `#059669` |
+| `accent` | Primary action, links, selection | `#5D5FE8` | `#4F46E5` |
+| `danger` | Destructive, errors | `#F87171` | `#D02424` |
+| `warning` | Caution, slow queries | `#FBBF24` | `#A84D08` |
+| `success` | Healthy connection, OK | `#34D399` | `#047857` |
 
 The accent is the brand indigo from the logo (light) and a brighter sibling on
 the dark ground so it keeps its punch. Semantic colours (danger/warning/
@@ -246,6 +246,20 @@ Each component will get a small style spec in this file once it is built.
 
 ## Accessibility
 
-- Respect OS font scale.
-- Keyboard-first navigation for power users.
-- Sufficient contrast at every theme variant (target WCAG AA).
+- Respect OS font scale, and zoom with Ctrl/Cmd and `+` / `−`; the layout
+  holds at 200%.
+- Keyboard-first navigation for power users. Every action is reachable
+  without the mouse, the result grid included: the arrow keys move a cell
+  cursor, Enter edits, Space selects the row, and a column header is a button.
+- Focus is always visible: the global `:focus-visible` ring, or, inside the
+  result grid, an outline on the cursor's cell.
+- WCAG 2.2 AA contrast in every theme variant: 4.5:1 for every text token on
+  every ground and tint, 3:1 for the focus ring. `contrast.test.ts` computes
+  the pairs from `tokens.css`, so a colour that falls short fails the build
+  rather than a review. The dark accent is a step deeper than the logo's for
+  this reason: white on the brighter sibling read at 4.3:1.
+- Every glyph-only button and every field has an accessible name
+  (`accessible-names.test.ts`).
+- State is never carried by colour alone: an edited cell is also bold, a
+  connection's identity colour sits beside its name.
+- `prefers-reduced-motion` stops transitions and animations.

@@ -389,6 +389,7 @@
       <input
         type="search"
         placeholder={i18n.t('sidebar-search-placeholder')}
+        aria-label={i18n.t('sidebar-search-placeholder')}
         bind:value={query}
         disabled={!workspace.connectionId}
         spellcheck="false"

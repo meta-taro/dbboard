@@ -209,6 +209,7 @@ const it: Partial<Record<MessageKey, string>> = {
   "edit-key-added": "dbboard ha letto anche { $columns }, che la query omette, per sapere in quale riga salvare le modifiche. Non viene mostrato.",
   "edit-rewrite-offer": "Per modificare, esegui invece le righe di una tabella:",
   "edit-rewrite-run": "Righe di { $table }",
+  "result-grid-label": "Risultati della query. Le frecce spostano tra le celle, Invio modifica, Spazio seleziona la riga.",
   "editor-write-title": "Eseguire questa istruzione?",
   "editor-write-data": "Modifica delle righe e dbboard non può annullarlo.",
   "editor-write-schema": "Modifica la struttura del database e dbboard non può annullarlo.",

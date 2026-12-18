@@ -15781,3 +15781,38 @@ the original filtered out; that is the price of reading rows instead of
 groups, and the statement is on screen before anything is edited. A `WITH`,
 a set operation and a subquery-only `FROM` get no offer.
 
+## ADR-0186 — Accessibility is checked from the tokens and the markup, not by looking (2026-12-18)
+
+**Context.** dbboard is used for hours at a time by people who work from the
+keyboard, and by people who read at a larger size. The window had a global
+focus ring and honoured reduced motion, but the result grid took the mouse
+for everything (sorting, selecting a row, opening a cell), five text colours
+fell below 4.5:1 on some ground, and three close buttons were announced as
+the glyph "✕". None of it was visible in a screenshot review, which is how
+it went unnoticed.
+
+**Decision.**
+
+- Contrast is a property of `tokens.css`: every text token on every ground
+  and tinted fill must reach 4.5:1, white on the accent 4.5:1, the focus ring
+  3:1, in each of the four palette blocks. `contrast.test.ts` computes the
+  pairs, and also fails when the chosen-theme blocks drift from the
+  media-query ones they repeat. Values that fell short were moved to the
+  nearest shade that passes rather than redesigned.
+- Names are a property of the markup: `accessible-names.test.ts` fails on a
+  button whose only content is a glyph and on a field with no label, since
+  svelte-check catches neither (a `title` does not name a button that has
+  content).
+- The result grid is a `role="grid"` table with one tab stop and a cell
+  cursor shown through `aria-activedescendant`. The key handling is a pure
+  function (`grid/cursor.ts`) so the component only applies it. Headers
+  become buttons and carry `aria-sort`.
+- Zoom uses Tauri's `zoomHotkeysEnabled`; macOS needs
+  `core:webview:allow-set-webview-zoom` for its polyfill.
+
+**Not now.** Announcing a result of tens of thousands of rows cell by cell
+with correct row and column positions means virtualising the grid with ARIA
+row and column indices, which is a rebuild of how it is drawn. The grid is
+named, navigable and reports its row count; a full screen-reader reading of
+it waits for that rebuild.
+

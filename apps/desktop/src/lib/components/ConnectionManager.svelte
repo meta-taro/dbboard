@@ -607,7 +607,7 @@
       ondblclick={recentre}
     >
       <h2 class="title">{i18n.t('conn-manager-title')}</h2>
-      <button type="button" class="icon-btn" onclick={onClose} title={i18n.t('conn-close')}>
+      <button type="button" class="icon-btn" onclick={onClose} title={i18n.t('conn-close')} aria-label={i18n.t('conn-close')}>
         ✕
       </button>
     </header>

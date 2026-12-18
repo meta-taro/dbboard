@@ -209,6 +209,7 @@ const ko: Partial<Record<MessageKey, string>> = {
   "edit-key-added": "편집을 저장할 행을 찾기 위해, 쿼리에 없는 { $columns }도 읽었습니다(표시하지 않음).",
   "edit-rewrite-offer": "편집하려면 한 테이블의 행으로 다시 실행하세요:",
   "edit-rewrite-run": "{ $table }의 행",
+  "result-grid-label": "쿼리 결과. 화살표 키로 셀 이동, Enter로 편집, Space로 행을 선택합니다.",
   "editor-write-title": "이 문을 실행할까요?",
   "editor-write-data": "행을 바꿉니다. dbboard에서는 되돌릴 수 없습니다.",
   "editor-write-schema": "데이터베이스 구조를 바꿉니다. dbboard에서는 되돌릴 수 없습니다.",
