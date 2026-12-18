@@ -283,3 +283,52 @@ for (const [lang, page] of Object.entries(PAGES)) {
     assert.doesNotMatch(section, /\bv?\d+\.\d+(\.\d+)?\b/);
   });
 }
+
+// Accessibility (WCAG 2.2 AA). The stylesheet is shared byte for byte by both
+// pages (above), so checking the English page checks both.
+
+/** The page's palette: the light `:root`, and the one the dark media query sets. */
+function palettes() {
+  const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+  const vars = (block) =>
+    Object.fromEntries([...block.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]));
+  const light = style.match(/:root\s*\{([^}]*)\}/)[1];
+  const dark = style.match(/prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([^}]*)\}/)[1];
+  return { light: vars(light), dark: vars(dark) };
+}
+
+function contrast(a, b) {
+  const lum = (hex) => {
+    const n = parseInt(hex.slice(1), 16);
+    const lin = (c) => {
+      const s = c / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+test("every colour of text reaches 4.5:1 on every ground, in both themes", () => {
+  const short = [];
+  for (const [theme, p] of Object.entries(palettes())) {
+    for (const text of ["fg", "muted", "accent"]) {
+      for (const ground of ["bg", "card", "code-bg", "warn-bg"]) {
+        const r = contrast(p[text], p[ground]);
+        if (r < 4.5) short.push(`${theme}: --${text} on --${ground} is ${r.toFixed(2)}:1`);
+      }
+    }
+    const button = contrast(p["accent-fg"], p.accent);
+    if (button < 4.5) short.push(`${theme}: a button's text is ${button.toFixed(2)}:1`);
+  }
+  assert.deepEqual(short, []);
+});
+
+test("keyboard focus is always visible", () => {
+  assert.match(html, /:focus-visible\s*\{[^}]*outline:\s*\d+px solid/);
+});
+
+test("the reduced-motion setting stops movement", () => {
+  assert.match(html, /@media \(prefers-reduced-motion: reduce\)/);
+});

@@ -153,7 +153,7 @@
   <div class="dialog" role="dialog" aria-modal="true" aria-label={i18n.t('ai-providers-title')}>
     <header class="head">
       <h2 class="title">{i18n.t('ai-providers-title')}</h2>
-      <button type="button" class="icon-btn" onclick={onClose} title={i18n.t('ai-close')}>✕</button>
+      <button type="button" class="icon-btn" onclick={onClose} title={i18n.t('ai-close')} aria-label={i18n.t('ai-close')}>✕</button>
     </header>
 
     {#if error}<p class="banner error">{error}</p>{/if}

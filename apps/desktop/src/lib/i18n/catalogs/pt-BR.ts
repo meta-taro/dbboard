@@ -209,6 +209,7 @@ const pt_BR: Partial<Record<MessageKey, string>> = {
   "edit-key-added": "O dbboard também leu { $columns }, que a consulta omitiu, para saber em qual linha salvar as edições. Não é exibido.",
   "edit-rewrite-offer": "Para editar, execute em vez disso as linhas de uma tabela:",
   "edit-rewrite-run": "Linhas de { $table }",
+  "result-grid-label": "Resultado da consulta. As setas movem entre células, Enter edita, Espaço seleciona a linha.",
   "editor-write-title": "Executar esta instrução?",
   "editor-write-data": "Ela altera linhas, e o dbboard não consegue desfazer.",
   "editor-write-schema": "Ela altera a estrutura do banco de dados, e o dbboard não consegue desfazer.",

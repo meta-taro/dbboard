@@ -209,6 +209,7 @@ const fr: Partial<Record<MessageKey, string>> = {
   "edit-key-added": "dbboard a aussi lu { $columns }, absent de la requête, pour savoir dans quelle ligne enregistrer les modifications. Il n'est pas affiché.",
   "edit-rewrite-offer": "Pour modifier, exécutez plutôt les lignes d'une seule table :",
   "edit-rewrite-run": "Lignes de { $table }",
+  "result-grid-label": "Résultats de la requête. Les flèches changent de cellule, Entrée modifie, Espace sélectionne la ligne.",
   "editor-write-title": "Exécuter cette instruction ?",
   "editor-write-data": "Elle modifie des lignes, et dbboard ne peut pas l'annuler.",
   "editor-write-schema": "Elle modifie la structure de la base, et dbboard ne peut pas l'annuler.",

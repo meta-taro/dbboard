@@ -168,6 +168,7 @@
       <input
         class="note-input table-note-input"
         placeholder={i18n.t('note-add-placeholder')}
+        aria-label={i18n.t('note-add-placeholder')}
         value={tableNote ?? ''}
         onblur={(e) => commitTableNote(e.currentTarget.value)}
         onkeydown={(e) => onNoteKeydown(e, tableNote ?? '')}
@@ -208,6 +209,7 @@
                   <input
                     class="note-input"
                     placeholder={i18n.t('note-add-placeholder')}
+                    aria-label={`${col.name}: ${i18n.t('note-add-placeholder')}`}
                     value={columnNotes.get(col.name) ?? ''}
                     onblur={(e) => commitColumnNote(col.name, e.currentTarget.value)}
                     onkeydown={(e) =>

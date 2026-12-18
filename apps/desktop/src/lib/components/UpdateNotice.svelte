@@ -255,7 +255,7 @@
     color: var(--text-muted);
   }
   .status.failed {
-    color: var(--danger, #dc2626);
+    color: var(--danger, #d02424);
   }
 
   .dot.warn {

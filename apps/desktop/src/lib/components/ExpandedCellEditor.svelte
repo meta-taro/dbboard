@@ -57,7 +57,7 @@
       <!-- Reachable when a declared member is long enough to route past the
            inline box; it must still be a choice, not a text field. -->
       <!-- svelte-ignore a11y_autofocus -->
-      <select class="popup-select" bind:value={draft} autofocus>
+      <select class="popup-select" bind:value={draft} autofocus aria-label={col}>
         {#each enumOptions(variants, draft) as v (v)}
           <option value={v}>{v === '' ? i18n.t('edit-enum-blank') : v}</option>
         {/each}
@@ -66,6 +66,7 @@
       <!-- svelte-ignore a11y_autofocus -->
       <textarea
         class="popup-edit"
+        aria-label={col}
         bind:value={draft}
         autofocus
         spellcheck="false"

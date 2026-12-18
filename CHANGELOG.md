@@ -9,6 +9,31 @@ public API is the HTTP contract in
 
 ## [Unreleased]
 
+## [0.32.0] — 2026-12-18 — Usable from the keyboard, readable at any contrast
+
+### Added
+
+- **The result grid works from the keyboard.** Tab into it and the arrow
+  keys move a cell cursor; Home, End, PageUp and PageDown jump, Enter or F2
+  edits the cell (or shows its value when it cannot be edited), Space
+  selects the row (Shift extends, Ctrl/Cmd toggles), and focus comes back to
+  the same cell when the editor closes. Column headers are buttons, so a sort
+  is a Tab and an Enter away, and the sorted column says so to a screen
+  reader (ADR-0186).
+- **Zoom.** Ctrl/Cmd with `+` and `−` scales the whole window.
+
+### Changed
+
+- **Every colour of text meets WCAG 2.2 AA in both themes.** Faint captions,
+  the error, warning and success colours on light grounds, and white on the
+  dark accent were below 4.5:1; each is now a shade deeper (or lighter, on
+  dark) and a test computes every pair from the tokens. The download page's
+  link blue moved the same way, and the page gained a visible focus ring and
+  honours reduced motion.
+- **Close buttons, cell editors, the table search and the note fields have
+  accessible names.** A screen reader read the close buttons as the glyph
+  on them.
+
 ## [0.31.0] — 2026-12-16 — A join or a grouped query offers an editable rewrite
 
 ### Added

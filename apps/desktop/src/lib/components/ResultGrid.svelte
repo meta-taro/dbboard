@@ -27,6 +27,8 @@
   } from '$lib/grid/edit';
   import { enumOptions } from '$lib/grid/enum';
   import { hiddenIndices, withoutHidden } from '$lib/grid/hidden';
+  import { cursorKey, type GridCursor } from '$lib/grid/cursor';
+  import { tick } from 'svelte';
   import CellViewer from './CellViewer.svelte';
   import ExpandedCellEditor from './ExpandedCellEditor.svelte';
   import '$lib/styles/result-grid.css';
@@ -72,6 +74,13 @@
   }: Props = $props();
 
   const hiddenCols = $derived(hiddenIndices(columns, hidden));
+  // The columns on screen, in order: the keyboard cursor counts these.
+  const shownCols = $derived(columns.map((_, i) => i).filter((i) => !hiddenCols.has(i)));
+  // The keyboard cursor (display row, shown column), or null until the grid
+  // is first used from the keyboard.
+  let cursor = $state<GridCursor | null>(null);
+  let table = $state<HTMLTableElement | null>(null);
+  const cursorId = `grid-cursor-${Math.random().toString(36).slice(2)}`;
 
   let sortKeys = $state<SortKey[]>([]);
   // Selection is keyed by ORIGINAL row index so it survives re-sorting.
@@ -101,6 +110,7 @@
     sortKeys = [];
     selected = new Set();
     anchor = null;
+    cursor = null;
     popup = null;
     staged = new Map();
     editing = null;
@@ -207,6 +217,7 @@
     if (!editing) return;
     setStaged(editing.row, editing.col, editing.draft);
     editing = null;
+    refocus();
   }
 
   // Stage an explicit SQL NULL for the cell being edited.
@@ -218,6 +229,13 @@
 
   function cancelEditor() {
     editing = null;
+    refocus();
+  }
+
+  // An editor opened from the keyboard hands focus back to the grid when it
+  // closes, so the next arrow key moves on from the same cell.
+  function refocus() {
+    if (cursor !== null) void tick().then(() => table?.focus({ preventScroll: true }));
   }
 
   function onEditorKeydown(e: KeyboardEvent) {
@@ -291,18 +309,30 @@
     return sortKeys.length > 1 ? `${arrow}${pos + 1}` : arrow;
   }
 
+  function ariaSort(col: number): 'ascending' | 'descending' | undefined {
+    // Only the first key is the column the rows are sorted by.
+    const first = sortKeys[0];
+    if (!first || first.col !== col) return undefined;
+    return first.dir === 'asc' ? 'ascending' : 'descending';
+  }
+
   function onHeaderClick(col: number, e: MouseEvent) {
     sortKeys = nextSortKeys(sortKeys, col, e.shiftKey);
   }
 
   function onRowClick(displayPos: number, e: MouseEvent) {
+    if (cursor !== null) cursor = { row: displayPos, col: cursor.col };
+    selectRow(displayPos, e.shiftKey, e.ctrlKey || e.metaKey);
+  }
+
+  function selectRow(displayPos: number, extend: boolean, toggle: boolean) {
     const origIdx = displayOrder[displayPos];
     const next = new Set(selected);
 
-    if (e.shiftKey && anchor !== null) {
+    if (extend && anchor !== null) {
       const [lo, hi] = [anchor, displayPos].sort((a, b) => a - b);
       for (let p = lo; p <= hi; p++) next.add(displayOrder[p]);
-    } else if (e.ctrlKey || e.metaKey) {
+    } else if (toggle) {
       next.has(origIdx) ? next.delete(origIdx) : next.add(origIdx);
       anchor = displayPos;
     } else {
@@ -399,6 +429,30 @@
     popup = { col, value, doc: null };
   }
 
+  // Keys on the grid itself; an open editor inside it handles its own.
+  function onGridKeydown(e: KeyboardEvent) {
+    if (e.target !== e.currentTarget) return;
+    const action = cursorKey(
+      { key: e.key, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey },
+      cursor,
+      { rows: displayOrder.length, cols: shownCols.length, page: 20 },
+    );
+    if (!action) return;
+    e.preventDefault();
+    if (action.kind === 'move') {
+      cursor = action.to;
+      void tick().then(() =>
+        document.getElementById(cursorId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+      );
+    } else if (action.kind === 'open') {
+      const origIdx = displayOrder[action.at.row];
+      const ci = shownCols[action.at.col];
+      onCellDblClick(origIdx, ci, rows[origIdx][ci]);
+    } else {
+      selectRow(action.row, action.extend, action.toggle);
+    }
+  }
+
   function onKeydown(e: KeyboardEvent) {
     if (e.key !== 'Escape') return;
     popup = null;
@@ -457,20 +511,37 @@
   {/if}
 
   <div class="grid-wrap">
-    <table>
+    <table
+      bind:this={table}
+      role="grid"
+      tabindex="0"
+      aria-label={i18n.t('result-grid-label')}
+      aria-rowcount={displayOrder.length + 1}
+      aria-multiselectable="true"
+      aria-activedescendant={cursor !== null ? cursorId : undefined}
+      onkeydown={onGridKeydown}
+      onfocus={() => {
+        // Arriving by Tab shows where the arrow keys will start.
+        if (cursor === null && displayOrder.length > 0 && shownCols.length > 0)
+          cursor = { row: 0, col: 0 };
+      }}
+    >
       <thead>
         <tr>
           {#each columns as col, ci (col.name)}
             {#if !hiddenCols.has(ci)}
             <th
               class:sorted={sortKeys.some((k) => k.col === ci)}
+              aria-sort={ariaSort(ci)}
               onclick={(e) => onHeaderClick(ci, e)}
-              title={i18n.t('result-sort-hint')}
             >
-              <span class="th-inner">
+              <!-- A button, so a sort is one Tab and Enter away. It has no
+                   handler of its own: its click bubbles to the header cell,
+                   which also takes clicks on its padding around the button. -->
+              <button type="button" class="th-inner" title={i18n.t('result-sort-hint')}>
                 <span class="th-name">{col.name}</span>
-                <span class="th-sort">{sortIndicator(ci)}</span>
-              </span>
+                <span class="th-sort" aria-hidden="true">{sortIndicator(ci)}</span>
+              </button>
             </th>
             {/if}
           {/each}
@@ -480,13 +551,18 @@
         {#each displayOrder as origIdx, displayPos (origIdx)}
           <tr
             class:selected={selected.has(origIdx)}
+            aria-selected={selected.has(origIdx)}
             onclick={(e) => onRowClick(displayPos, e)}
           >
             {#each rows[origIdx] as cell, ci (ci)}
               {#if !hiddenCols.has(ci)}
               {@const isEditing =
                 !!editing && editing.row === origIdx && editing.col === ci}
+              {@const isCursor =
+                !!cursor && cursor.row === displayPos && shownCols[cursor.col] === ci}
               <td
+                id={isCursor ? cursorId : undefined}
+                class:cursor={isCursor}
                 class:null-cell={cellIsNull(origIdx, ci, cell)}
                 class:num-cell={typeof cell === 'number' && !isDirty(origIdx, ci)}
                 class:dirty={isDirty(origIdx, ci)}
@@ -516,6 +592,7 @@
                         onkeydown={onEditorKeydown}
                         onblur={commitEditor}
                         title={i18n.t('edit-enum-editing')}
+                        aria-label={columns[ci].name}
                       >
                         {#each enumOptions(variants, editing.draft) as v (v)}
                           <option value={v}>{v === '' ? i18n.t('edit-enum-blank') : v}</option>
@@ -525,6 +602,7 @@
                       <!-- svelte-ignore a11y_autofocus -->
                       <input
                         class="cell-input"
+                        aria-label={columns[ci].name}
                         bind:value={editing.draft}
                         autofocus
                         spellcheck="false"

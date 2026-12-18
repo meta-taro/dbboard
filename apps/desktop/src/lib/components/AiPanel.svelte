@@ -156,7 +156,7 @@
         <h2 class="title">{i18n.t('ai-panel-title')}</h2>
         <p class="scope">{i18n.t('ai-scope-hint')}</p>
       </div>
-      <button type="button" class="icon-btn" onclick={onClose} title={i18n.t('ai-close')}>✕</button>
+      <button type="button" class="icon-btn" onclick={onClose} title={i18n.t('ai-close')} aria-label={i18n.t('ai-close')}>✕</button>
     </header>
 
     {#if status && !status.active}
