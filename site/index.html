@@ -43,7 +43,7 @@
   <style>
     :root {
       --bg: #f7f8fa; --fg: #1c2024; --muted: #5c6570;
-      --card: #ffffff; --border: #e2e6ea; --accent: #2f6feb;
+      --card: #ffffff; --border: #e2e6ea; --accent: #2b66d8;
       --accent-fg: #ffffff; --code-bg: #eef1f4; --warn-bg: #fff7e6;
       --warn-border: #f0d48a;
     }
@@ -100,6 +100,10 @@
     .cta .note { color: var(--muted); font-size: .85rem; margin: .75rem 0 0; }
     h2 { font-size: 1.15rem; margin: 2.5rem 0 1rem; }
     a { color: var(--accent); }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    }
     .cards { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
     .card {
       background: var(--card); border: 1px solid var(--border);
@@ -322,6 +326,15 @@
       undone. <code>DROP</code>, <code>TRUNCATE</code> and privilege changes,
       which an AI agent can never run, also need a box ticked. An agent can
       point at the confirmation but cannot press it.
+    </p>
+
+    <h3>From the keyboard, at any size</h3>
+    <p>
+      The result grid works without a mouse: Tab into it, move with the
+      arrow keys, Enter to edit a cell, Space to select the row, and every
+      column header is a button that sorts. Ctrl or Cmd with + and − scales
+      the window, every colour of text meets WCAG AA contrast in both themes,
+      and the system's reduce-motion setting is honoured.
     </p>
 
 

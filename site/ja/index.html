@@ -43,7 +43,7 @@
   <style>
     :root {
       --bg: #f7f8fa; --fg: #1c2024; --muted: #5c6570;
-      --card: #ffffff; --border: #e2e6ea; --accent: #2f6feb;
+      --card: #ffffff; --border: #e2e6ea; --accent: #2b66d8;
       --accent-fg: #ffffff; --code-bg: #eef1f4; --warn-bg: #fff7e6;
       --warn-border: #f0d48a;
     }
@@ -100,6 +100,10 @@
     .cta .note { color: var(--muted); font-size: .85rem; margin: .75rem 0 0; }
     h2 { font-size: 1.15rem; margin: 2.5rem 0 1rem; }
     a { color: var(--accent); }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    }
     .cards { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
     .card {
       background: var(--card); border: 1px solid var(--border);
@@ -308,6 +312,13 @@
       行を書き換えるのか、データベースの形を変えるのか、<b>元に戻せないのか</b>を言います。
       AI エージェントには流せない <code>DROP</code>・<code>TRUNCATE</code>・権限の変更は、チェックを入れて初めて流せます。
       エージェントは確認の画面を指せても、押せません。
+    </p>
+
+    <h3>キーボードだけで、好きな大きさで</h3>
+    <p>
+      結果の表はマウスなしで使えます。Tab で表に入り、矢印キーで動き、Enter でセルを編集、Space で行を選びます。
+      列の見出しは並べ替えのボタンです。Ctrl（Mac は Cmd）と +・− で画面ごと拡大・縮小でき、
+      文字の色は明るい配色・暗い配色のどちらでも WCAG AA のコントラストを満たします。OS の「動きを減らす」設定にも従います。
     </p>
 
 

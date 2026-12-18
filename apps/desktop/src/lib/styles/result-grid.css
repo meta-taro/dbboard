@@ -151,6 +151,23 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  /* A button (so the sort is reachable from the keyboard) that looks like the header text. */
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+/* The keyboard cursor: drawn while the grid has focus, inside the cell so the
+   scroll container does not clip it. The ring around the whole table would be
+   clipped the same way, so the cell carries the focus mark instead. */
+.result-grid table:focus {
+  outline: none;
+}
+.result-grid table:focus td.cursor {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 .result-grid .th-sort {
   font-size: var(--text-hint);

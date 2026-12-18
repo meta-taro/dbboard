@@ -209,6 +209,7 @@ const zh_TW: Partial<Record<MessageKey, string>> = {
   "edit-key-added": "為確定編輯要儲存到哪一列，dbboard 另外讀取了查詢中沒有的 { $columns }（不顯示）。",
   "edit-rewrite-offer": "若要編輯，可改為執行單一資料表的列：",
   "edit-rewrite-run": "{ $table } 的列",
+  "result-grid-label": "查詢結果。方向鍵在儲存格間移動，Enter 編輯，Space 選取該列。",
   "editor-write-title": "執行這條陳述式？",
   "editor-write-data": "它會修改資料列，dbboard 無法復原。",
   "editor-write-schema": "它會修改資料庫結構，dbboard 無法復原。",

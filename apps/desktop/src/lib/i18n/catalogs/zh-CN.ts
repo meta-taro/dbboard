@@ -209,6 +209,7 @@ const zh_CN: Partial<Record<MessageKey, string>> = {
   "edit-key-added": "为确定编辑要保存到哪一行，dbboard 额外读取了查询中没有的 { $columns }（不显示）。",
   "edit-rewrite-offer": "若要编辑，可改为运行单个表的行：",
   "edit-rewrite-run": "{ $table } 的行",
+  "result-grid-label": "查询结果。方向键在单元格间移动，Enter 编辑，Space 选择该行。",
   "editor-write-title": "运行这条语句？",
   "editor-write-data": "它会修改行，dbboard 无法撤销。",
   "editor-write-schema": "它会修改数据库结构，dbboard 无法撤销。",

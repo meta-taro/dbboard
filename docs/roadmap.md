@@ -25,6 +25,7 @@ slot — it never holds a release, and slots are not renumbered when it moves.
 
 | Version | Headline | What it carries |
 |---|---|---|
+| **v0.32** | Usable from the keyboard, readable at any contrast | An accessibility pass over the window and the download page: every action reachable from the keyboard (the result grid included), a visible focus ring everywhere, an accessible name on every icon-only button and input, WCAG 2.2 AA contrast in both themes checked by an automated test, no state shown by colour alone (connection marks, edited rows), motion stopped under reduced-motion, and no breakage at 200% text. Announcing a grid of tens of thousands of rows cell by cell to a screen reader waits: it means rebuilding how the grid is drawn. |
 | **v1.0** | The HTTP contract freezes | Not a feature release. `docs/api-contract.md` becomes the public API for SemVer ([ADR-0011](decisions.md)): #161 settled — it did not reproduce on 0.17.0 in the environment the report names (issue 0021 gate 1), which is not the same as fixed and is recorded as such; the contract mirrored to `dbboard-web`; sheets 001–003 executed by a person. |
 
 New adapters (DuckDB, SQL Server, Redis/Valkey, ClickHouse,
