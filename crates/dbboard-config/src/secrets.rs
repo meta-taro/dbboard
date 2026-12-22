@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex};
 
 mod one_item;
 
-pub use one_item::{OneItemStore, ONE_ITEM_REF};
+pub use one_item::{profile_item_ref, OneItemStore, ONE_ITEM_REF};
 
 use thiserror::Error;
 
@@ -192,18 +192,51 @@ impl SecretStore for KeyringStore {
 /// secret. Elsewhere each secret keeps its own entry: Windows Credential
 /// Manager caps an entry at 2,560 bytes, which one service-account key
 /// nearly fills on its own, and neither it nor Secret Service prompts.
+///
+/// A profile chosen with `DBBOARD_CONFIG_DIR` keeps its secrets in its own
+/// item ([`profile_item_ref`]), so it cannot touch the default profile's.
 #[must_use]
 pub fn os_secret_store() -> Arc<dyn SecretStore> {
     if cfg!(target_os = "macos") {
-        Arc::new(OneItemStore::new(KeyringStore::new()))
+        let profile = std::env::var(crate::store::CONFIG_DIR_ENV).ok();
+        Arc::new(OneItemStore::in_item(
+            KeyringStore::new(),
+            one_item_for(profile.as_deref()),
+        ))
     } else {
         Arc::new(KeyringStore::new())
+    }
+}
+
+/// The item every secret goes in, for the profile `config_dir` names. Blank
+/// means unset, as it does for the config directory itself.
+fn one_item_for(config_dir: Option<&str>) -> String {
+    match config_dir.map(str::trim) {
+        Some(dir) if !dir.is_empty() => profile_item_ref(dir),
+        _ => ONE_ITEM_REF.to_owned(),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_named_profile_has_its_own_item_and_the_default_keeps_the_old_one() {
+        assert_eq!(one_item_for(None), ONE_ITEM_REF);
+        assert_eq!(one_item_for(Some("  ")), ONE_ITEM_REF);
+        let demo = one_item_for(Some("/tmp/dbboard-demo/config"));
+        assert_ne!(demo, ONE_ITEM_REF);
+        assert!(demo.starts_with("dbboard.all-secrets.profile-"));
+        assert_eq!(demo, one_item_for(Some("/tmp/dbboard-demo/config")));
+        assert_ne!(demo, one_item_for(Some("/tmp/other/config")));
+        // Pinned: a release that changed the hash would orphan every
+        // profile's saved secrets.
+        assert_eq!(
+            profile_item_ref(""),
+            "dbboard.all-secrets.profile-cbf29ce484222325"
+        );
+    }
 
     #[test]
     fn keyring_service_constant_is_short_and_stable() {
