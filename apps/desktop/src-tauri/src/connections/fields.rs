@@ -36,6 +36,8 @@ pub(crate) enum EditFieldsDto {
     Postgres {},
     #[serde(rename = "mysql")]
     MySql {},
+    /// Dolt over the `MySQL` adapter (ADR-0191); the URL is the secret.
+    Dolt {},
     Neon {},
     Supabase {},
     AuroraDsql {},
@@ -155,6 +157,7 @@ pub(crate) fn connection_edit_fields(
         },
         ConnectionKind::Postgres { .. } => EditFieldsDto::Postgres {},
         ConnectionKind::MySql { .. } => EditFieldsDto::MySql {},
+        ConnectionKind::Dolt { .. } => EditFieldsDto::Dolt {},
         ConnectionKind::Neon { .. } => EditFieldsDto::Neon {},
         ConnectionKind::Supabase { .. } => EditFieldsDto::Supabase {},
         ConnectionKind::AuroraDsql { .. } => EditFieldsDto::AuroraDsql {},
@@ -243,5 +246,8 @@ mod tests {
         // AuroraDsql collapses to the snake_case discriminator the form uses.
         let aurora = serde_json::to_value(EditFieldsDto::AuroraDsql {}).expect("serialize aurora");
         assert_eq!(aurora.get("kind").unwrap(), "aurora_dsql");
+
+        let dolt = serde_json::to_value(EditFieldsDto::Dolt {}).expect("serialize dolt");
+        assert_eq!(dolt.get("kind").unwrap(), "dolt");
     }
 }

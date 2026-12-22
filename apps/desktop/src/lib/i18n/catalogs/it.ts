@@ -337,6 +337,7 @@ const it: Partial<Record<MessageKey, string>> = {
   "conn-kind-d1": "Cloudflare D1",
   "conn-kind-postgres": "Postgres",
   "conn-kind-mysql": "MySQL",
+  "conn-kind-dolt": "Dolt",
   "conn-kind-neon": "Neon",
   "conn-kind-supabase": "Supabase",
   "conn-kind-aurora_dsql": "Aurora DSQL",

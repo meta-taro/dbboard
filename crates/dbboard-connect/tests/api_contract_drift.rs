@@ -114,6 +114,7 @@ fn wire_id(config: &BackendConfig) -> &'static str {
         BackendConfig::D1(_) => "d1",
         BackendConfig::Postgres { .. } => "postgres",
         BackendConfig::MySql { .. } => "mysql",
+        BackendConfig::Dolt { .. } => "dolt",
         BackendConfig::Neon { .. } => "neon",
         BackendConfig::Supabase { .. } => "supabase",
         // Both Aurora DSQL variants label themselves the same way; only the
@@ -132,6 +133,7 @@ const WIRE_IDS: &[&str] = &[
     "d1",
     "postgres",
     "mysql",
+    "dolt",
     "neon",
     "supabase",
     "aurora-dsql",

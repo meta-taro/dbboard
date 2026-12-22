@@ -125,6 +125,14 @@ pub async fn connect_adapter(config: BackendConfig) -> DbResult<Arc<dyn Database
             adapter.ping().await?;
             Ok(wrap(adapter, tunnel))
         }
+        BackendConfig::Dolt { url, ssh } => {
+            // Same wire protocol and adapter as MySQL; only the flavor label
+            // exposed by `id()` differs (ADR-0191).
+            let (url, tunnel) = open_tunnel(url, ssh, DEFAULT_MYSQL_PORT).await?;
+            let adapter = MySqlAdapter::connect_dolt(MySqlConfig { url }).await?;
+            adapter.ping().await?;
+            Ok(wrap(adapter, tunnel))
+        }
         BackendConfig::Neon { url, ssh } => {
             // Same wire protocol as Postgres; the only difference is the
             // flavor label exposed by `id()` (ADR-0018).

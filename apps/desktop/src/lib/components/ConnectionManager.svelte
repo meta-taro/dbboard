@@ -269,6 +269,7 @@
     d1: 'conn-kind-d1',
     postgres: 'conn-kind-postgres',
     mysql: 'conn-kind-mysql',
+    dolt: 'conn-kind-dolt',
     neon: 'conn-kind-neon',
     supabase: 'conn-kind-supabase',
     aurora_dsql: 'conn-kind-aurora_dsql',

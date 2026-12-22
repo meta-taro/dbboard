@@ -23,6 +23,13 @@ public API is the HTTP contract in
   "keeps only its latest value" note. Explicit period columns are found
   through `information_schema.PERIODS` on MariaDB 11.4 and later; older
   servers are read with the implicit `row_start` / `row_end` names.
+- **Dolt has its own entry in the connection list** (ADR-0191). Pick
+  *Dolt* in the add-connection form and fill in the server as for MySQL:
+  same fields, port 3306, an optional SSH bastion, every database listed
+  when *Database* is left blank. It is still the MySQL adapter underneath,
+  so the SQL and the Commits tab are what a Dolt server added as MySQL
+  already had, and such a connection keeps working unchanged. The HTTP
+  contract gains the adapter id `"dolt"`, and agents see the kind `dolt`.
 - **An agent can choose an option in a select box** with the `screen`
   tool's `type` action, by the option's name (`type` into "Kind" with
   `MySQL`). A select box opens a menu the operating system draws, which the

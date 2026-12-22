@@ -482,6 +482,7 @@ describe('CONNECTION_KINDS', () => {
       'd1',
       'postgres',
       'mysql',
+      'dolt',
       'neon',
       'supabase',
       'aurora_dsql',
@@ -1355,5 +1356,71 @@ describe('canProbeHostKey', () => {
 
   it('is off for a kind that cannot tunnel at all', () => {
     expect(canProbeHostKey({ ...base(), kind: 'd1' })).toBe(false);
+  });
+});
+
+// Dolt is its own entry in the list, still the MySQL adapter underneath
+// (ADR-0191). Add and edit have to agree, so both modes are checked here.
+describe('the dolt kind', () => {
+  const doltParts = {
+    kind: 'dolt' as const,
+    id: 'ledger',
+    name: 'Ledger',
+    db_host: '127.0.0.1',
+    db_port: '',
+    db_user: 'root',
+    db_password: '',
+    db_name: 'ledger',
+  };
+
+  it('is offered in the picker, right after mysql', () => {
+    const at = CONNECTION_KINDS.indexOf('dolt');
+    expect(at).toBeGreaterThan(-1);
+    expect(CONNECTION_KINDS[at - 1]).toBe('mysql');
+  });
+
+  it('asks for one secret url, like mysql', () => {
+    expect(fieldsForKind('dolt')).toEqual(['url']);
+    expect(secretFields('dolt')).toEqual(['url']);
+    expect(isEditableInApp('dolt')).toBe(true);
+  });
+
+  it('can sit behind a bastion, like mysql', () => {
+    expect(supportsSshTunnel('dolt')).toBe(true);
+  });
+
+  it('add composes a mysql:// URL on 3306 and tags it dolt', () => {
+    expect(buildKindInput(form({ ...doltParts, use_url: false }))).toEqual({
+      kind: 'dolt',
+      url: 'mysql://root@127.0.0.1:3306/ledger',
+    });
+  });
+
+  it('add in url mode passes the URL through under the dolt tag', () => {
+    expect(
+      buildKindInput(form({ kind: 'dolt', use_url: true, url: 'mysql://root@h/db' })),
+    ).toEqual({ kind: 'dolt', url: 'mysql://root@h/db' });
+  });
+
+  it('a blank database is a complete answer, as for mysql', () => {
+    expect(validateDsnFields(form({ kind: 'dolt', use_url: false }))).toEqual([
+      'db_host',
+      'db_user',
+    ]);
+  });
+
+  it('edit opens as dolt and keeps the stored url when left blank', () => {
+    const f = formForEdit('ledger', 'Ledger', { kind: 'dolt' });
+    expect(f.kind).toBe('dolt');
+    expect(f.url).toBe('');
+    expect(validate(f, 'edit')).toEqual([]);
+    expect(buildKindEditInput(f)).toEqual({ kind: 'dolt', url: '' });
+  });
+
+  it('edit in fields mode composes the same URL add does', () => {
+    expect(buildKindEditInput(form({ ...doltParts, use_url: false }))).toEqual({
+      kind: 'dolt',
+      url: 'mysql://root@127.0.0.1:3306/ledger',
+    });
   });
 });

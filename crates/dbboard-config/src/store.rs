@@ -206,6 +206,14 @@ pub enum ConnectionKind {
     MySql {
         keyring_url_ref: String,
     },
+    /// A Dolt connection (ADR-0191). Shape is byte-identical to
+    /// [`ConnectionKind::MySql`]: Dolt speaks the `MySQL` wire protocol and is
+    /// served by the same adapter. The discriminator is the only distinction,
+    /// so the connection list can name it Dolt rather than generic `MySQL`, the
+    /// way [`ConnectionKind::Neon`] sits over the Postgres adapter.
+    Dolt {
+        keyring_url_ref: String,
+    },
     /// A Neon connection (ADR-0018). Shape is byte-identical to
     /// [`ConnectionKind::Postgres`]; the discriminator is the only
     /// distinction so the connection picker and capability output can
@@ -364,6 +372,7 @@ impl ConnectionKind {
             ConnectionKind::D1 { .. } => "Cloudflare D1",
             ConnectionKind::Postgres { .. } => "Postgres",
             ConnectionKind::MySql { .. } => "MySQL",
+            ConnectionKind::Dolt { .. } => "Dolt",
             ConnectionKind::Neon { .. } => "Neon",
             ConnectionKind::Supabase { .. } => "Supabase",
             ConnectionKind::AuroraDsql { .. } => "Aurora DSQL",
@@ -409,6 +418,7 @@ impl ConnectionKind {
             self,
             ConnectionKind::Postgres { .. }
                 | ConnectionKind::MySql { .. }
+                | ConnectionKind::Dolt { .. }
                 | ConnectionKind::Neon { .. }
                 | ConnectionKind::Supabase { .. }
                 | ConnectionKind::AuroraDsql { .. }
@@ -1396,6 +1406,31 @@ keyring_url_ref = "dbboard.shop-mysql.url"
     }
 
     #[test]
+    fn parses_a_dolt_entry() {
+        let toml_src = r#"
+version = 1
+
+[[connections]]
+id              = "ledger-dolt"
+name            = "Ledger"
+kind            = "dolt"
+keyring_url_ref = "dbboard.ledger-dolt.url"
+"#;
+        let file = ConnectionFile::parse(toml_src).expect("dolt entry parses");
+        let kind = &file.connections[0].kind;
+        assert_eq!(
+            kind,
+            &ConnectionKind::Dolt {
+                keyring_url_ref: "dbboard.ledger-dolt.url".to_string(),
+            }
+        );
+        // Dolt is reached over the MySQL wire, so it takes a bastion the way
+        // a `mysql` connection does.
+        assert!(kind.supports_ssh_tunnel());
+        assert_eq!(kind.adapter_label(), "Dolt");
+    }
+
+    #[test]
     fn unknown_kind_is_a_parse_error() {
         // `oracle` is a genuinely unsupported engine — using a real-but-absent
         // adapter name keeps this a true "unknown kind" test even as new kinds
@@ -1518,6 +1553,13 @@ path = ":memory:"
                     "Shop MySQL",
                     ConnectionKind::MySql {
                         keyring_url_ref: "dbboard.shop-mysql.url".to_string(),
+                    },
+                ),
+                plain(
+                    "ledger-dolt",
+                    "Ledger",
+                    ConnectionKind::Dolt {
+                        keyring_url_ref: "dbboard.ledger-dolt.url".to_string(),
                     },
                 ),
                 plain(

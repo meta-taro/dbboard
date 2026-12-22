@@ -87,14 +87,20 @@ export function usesDsnFields(kind: ConnectionKind): boolean {
   return !NON_DSN_KINDS.includes(kind);
 }
 
+/** Whether the kind is reached over the MySQL wire: MySQL itself, and Dolt,
+ *  which is the same adapter under its own name (ADR-0191). */
+export function isMySqlWire(kind: ConnectionKind): boolean {
+  return kind === 'mysql' || kind === 'dolt';
+}
+
 export function defaultPort(kind: ConnectionKind): number {
-  return kind === 'mysql' ? 3306 : 5432;
+  return isMySqlWire(kind) ? 3306 : 5432;
 }
 
 /** The URL scheme each adapter's parser accepts. Neon, Supabase and Aurora
  *  DSQL are all Postgres on the wire. */
 export function schemeFor(kind: ConnectionKind): string {
-  return kind === 'mysql' ? 'mysql' : 'postgres';
+  return isMySqlWire(kind) ? 'mysql' : 'postgres';
 }
 
 const trimmed = (v: string): string => v.trim();
@@ -202,7 +208,7 @@ export function composeDsn(kind: ConnectionKind, parts: DsnParts): string {
  *  and lists the others. Aurora DSQL has one fixed database, so blank there
  *  still means nothing to browse. */
 export function databaseIsOptional(kind: ConnectionKind): boolean {
-  return kind === 'mysql' || kind === 'postgres' || kind === 'neon' || kind === 'supabase';
+  return isMySqlWire(kind) || kind === 'postgres' || kind === 'neon' || kind === 'supabase';
 }
 
 /** Returns the invalid part fields (empty ⇒ valid). The password is optional:

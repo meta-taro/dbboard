@@ -140,6 +140,11 @@ pub struct MySqlConfig {
 /// `dbboard-core`.
 pub const FLAVOR_MYSQL: &str = "mysql";
 
+/// Adapter identifier for a connection declared as Dolt (ADR-0191). Same wire,
+/// same SQL path, same history detection as [`FLAVOR_MYSQL`]; only the label
+/// differs, the way `neon` sits over the Postgres adapter (ADR-0018).
+pub const FLAVOR_DOLT: &str = "dolt";
+
 pub struct MySqlAdapter {
     // Only the pool is retained; the connection URL (with its password) is
     // intentionally not stored, so it cannot leak through Debug.
@@ -151,6 +156,8 @@ pub struct MySqlAdapter {
     /// `dolt_version()` (ADR-0165), or MariaDB with system-versioned tables
     /// (ADR-0189). Asked once per connection; any failure means none.
     history: Option<Box<dyn HistoryReader>>,
+    /// Stable label reported by `id()`: [`FLAVOR_MYSQL`] or [`FLAVOR_DOLT`].
+    flavor: &'static str,
 }
 
 impl MySqlAdapter {
@@ -162,6 +169,22 @@ impl MySqlAdapter {
     /// establish a connection (bad host, TLS failure, auth rejection,
     /// timeout, ...).
     pub async fn connect(config: MySqlConfig) -> DbResult<Self> {
+        Self::connect_with_flavor(config, FLAVOR_MYSQL).await
+    }
+
+    /// Connect to a server the user declared as Dolt (ADR-0191). Identical to
+    /// [`connect`](Self::connect) except that the adapter reports
+    /// [`FLAVOR_DOLT`] as its id. History is still found by asking the server
+    /// (ADR-0165), never assumed from the declaration.
+    ///
+    /// # Errors
+    ///
+    /// Same as [`connect`](Self::connect).
+    pub async fn connect_dolt(config: MySqlConfig) -> DbResult<Self> {
+        Self::connect_with_flavor(config, FLAVOR_DOLT).await
+    }
+
+    async fn connect_with_flavor(config: MySqlConfig, flavor: &'static str) -> DbResult<Self> {
         if config.url.trim().is_empty() {
             return Err(DbError::Connection(
                 "MySQL connection URL is empty".to_string(),
@@ -172,12 +195,12 @@ impl MySqlAdapter {
         // connecting; a parse failure is reduced to a fixed string by
         // `classify_error` so the password cannot leak.
         let options: MySqlConnectOptions = config.url.parse().map_err(|e| classify_error(&e))?;
-        Self::connect_options(options).await
+        Self::connect_options(options, flavor).await
     }
 
     /// Build the pool from already-parsed options, hardening the TLS policy
     /// first.
-    async fn connect_options(options: MySqlConnectOptions) -> DbResult<Self> {
+    async fn connect_options(options: MySqlConnectOptions, flavor: &'static str) -> DbResult<Self> {
         let pool = MySqlPoolOptions::new()
             .max_connections(MAX_CONNECTIONS)
             .connect_with(harden_ssl_mode(options))
@@ -189,6 +212,7 @@ impl MySqlAdapter {
             pool,
             timeout_style,
             history,
+            flavor,
         })
     }
 }
@@ -237,7 +261,7 @@ async fn is_dolt(pool: &MySqlPool) -> bool {
 #[async_trait]
 impl DatabaseAdapter for MySqlAdapter {
     fn id(&self) -> &'static str {
-        FLAVOR_MYSQL
+        self.flavor
     }
 
     fn capabilities(&self) -> Capabilities {
@@ -1099,8 +1123,8 @@ mod tests {
     use super::{
         assemble_foreign_keys, bytes_to_text, classify_error, column_from_parts, harden_ssl_mode,
         is_unknown_system_variable, qualified_ident, quote_ident, reclassify_schema, styles_to_try,
-        truncate, FkRow, TimeoutStyle, FLAVOR_MYSQL, LIST_DATABASES_SQL, LIST_TABLES_SQL,
-        PROBE_ORDER,
+        truncate, FkRow, TimeoutStyle, FLAVOR_DOLT, FLAVOR_MYSQL, LIST_DATABASES_SQL,
+        LIST_TABLES_SQL, PROBE_ORDER,
     };
     use dbboard_core::{DatabaseAdapter, DbError, TableInfo};
     use sqlx::mysql::{MySqlConnectOptions, MySqlPoolOptions, MySqlSslMode};
@@ -1143,6 +1167,7 @@ mod tests {
     #[test]
     fn flavor_constant_is_stable() {
         assert_eq!(FLAVOR_MYSQL, "mysql");
+        assert_eq!(FLAVOR_DOLT, "dolt");
     }
 
     #[test]
@@ -1291,6 +1316,7 @@ mod tests {
             pool,
             timeout_style: std::sync::Arc::new(std::sync::atomic::AtomicU8::new(0)),
             history: None,
+            flavor: FLAVOR_MYSQL,
         };
         let caps = adapter.capabilities();
         assert!(caps.has_describe_table);

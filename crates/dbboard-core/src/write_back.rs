@@ -55,7 +55,7 @@ pub fn dialect_for_adapter_id(id: &str) -> Option<SqlDialect> {
     match id {
         "turso" | "d1" => Some(SqlDialect::Sqlite),
         "postgres" | "neon" | "supabase" | "aurora-dsql" => Some(SqlDialect::Postgres),
-        "mysql" => Some(SqlDialect::MySql),
+        "mysql" | "dolt" => Some(SqlDialect::MySql),
         _ => None,
     }
 }
@@ -699,7 +699,10 @@ mod tests {
                 "{id}"
             );
         }
-        assert_eq!(dialect_for_adapter_id("mysql"), Some(SqlDialect::MySql));
+        // Dolt is the MySQL adapter under its own label (ADR-0191).
+        for id in ["mysql", "dolt"] {
+            assert_eq!(dialect_for_adapter_id(id), Some(SqlDialect::MySql), "{id}");
+        }
     }
 
     #[test]

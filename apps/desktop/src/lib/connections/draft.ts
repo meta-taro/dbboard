@@ -22,6 +22,9 @@ export type ConnectionKind =
   | 'd1'
   | 'postgres'
   | 'mysql'
+  // Dolt (ADR-0191): the MySQL adapter under its own name, as Neon is to
+  // Postgres. Everything about the form is MySQL's.
+  | 'dolt'
   | 'neon'
   | 'supabase'
   | 'aurora_dsql'
@@ -62,6 +65,7 @@ export const CONNECTION_KINDS: readonly ConnectionKind[] = [
   'd1',
   'postgres',
   'mysql',
+  'dolt',
   'neon',
   'supabase',
   'aurora_dsql',
@@ -108,6 +112,7 @@ export type FormField =
 export const SSH_TUNNELABLE_KINDS: readonly ConnectionKind[] = [
   'postgres',
   'mysql',
+  'dolt',
   'neon',
   'supabase',
   'aurora_dsql',
@@ -297,7 +302,7 @@ export type EditFields = (
       username: string;
       access_key_id: string;
     }
-  | { kind: 'postgres' | 'mysql' | 'neon' | 'supabase' | 'aurora_dsql' }
+  | { kind: 'postgres' | 'mysql' | 'dolt' | 'neon' | 'supabase' | 'aurora_dsql' }
 ) & {
   ssh?: SshPrefill | null;
   dsn?: DsnPrefill | null;
@@ -537,6 +542,7 @@ export function fieldsForKind(kind: ConnectionKind): FormField[] {
       return ['endpoint', 'region', 'database', 'username', 'access_key_id', 'secret_access_key'];
     case 'postgres':
     case 'mysql':
+    case 'dolt':
     case 'neon':
     case 'supabase':
     case 'aurora_dsql':
@@ -590,6 +596,7 @@ export function secretFields(kind: ConnectionKind): FormField[] {
       return ['secret_access_key'];
     case 'postgres':
     case 'mysql':
+    case 'dolt':
     case 'neon':
     case 'supabase':
     case 'aurora_dsql':
@@ -818,6 +825,7 @@ export function buildKindInput(form: ConnectionForm): Record<string, unknown> {
       };
     case 'postgres':
     case 'mysql':
+    case 'dolt':
     case 'neon':
     case 'supabase':
     case 'aurora_dsql':
@@ -902,6 +910,7 @@ export function buildKindEditInput(form: ConnectionForm): Record<string, unknown
       return redisInput(form, blank(form.url) ? null : clean(form.url));
     case 'postgres':
     case 'mysql':
+    case 'dolt':
     case 'neon':
     case 'supabase':
     case 'aurora_dsql':

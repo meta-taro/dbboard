@@ -15971,3 +15971,35 @@ asking the keychain about real ones. Moving a profile to another directory
 moves it to another item, and its secrets have to be entered again; the hash
 is pinned by a test so a release cannot orphan them. Windows and Linux are
 unaffected: they keep one entry per secret, keyed by connection id.
+
+## ADR-0191 — Dolt as a flavored kind over `dbboard-mysql` (2026-12-23)
+
+**Status.** Accepted. Follows ADR-0018 and ADR-0165.
+
+**Context.** Dolt speaks the MySQL wire protocol, so since ADR-0165 it has
+been added as a `mysql` connection and recognised by asking `dolt_version()`.
+That works, but the connection list cannot say which entry is the versioned
+one, and someone adding a Dolt server has to know it is "really MySQL"
+before the form makes sense. Neon had the same shape over Postgres and
+ADR-0018 settled it with a kind of its own.
+
+**Decision.** `dolt` is a connection kind, byte-identical to `mysql`:
+`kind = "dolt"` and one `keyring_url_ref` to a `mysql://…` URL, an optional
+SSH bastion, databases listed and scoped as for MySQL, MySQL's SQL dialect,
+default port 3306. It is labelled *Dolt*. The MySQL adapter opened through
+`connect_dolt` reports `"dolt"` from `id()`, which is added to the HTTP
+contract's adapter ids and maps to `SqlDialect::MySql`. The agent-facing kind
+label is `dolt` too. History is still detected by asking the server, never
+assumed from the kind, so a `dolt` connection is expected to have the Commits
+tab and a Dolt server saved as `mysql` keeps it. There is no
+`DBBOARD_DOLT_URL` resolver variable: `DBBOARD_MYSQL_URL` already reaches a
+Dolt server, and that name is used by the live Dolt test. Changing a
+connection between `mysql` and `dolt` is a delete and re-add, as every kind
+change is (ADR-0016).
+
+**Consequences.** Adding a kind is additive for the contract: a client that
+only cares about dialect may treat `dolt` as `mysql`. A `connections.toml`
+holding `kind = "dolt"` cannot be read by an older build, which refuses an
+unknown kind; existing `mysql` entries are untouched and need no migration.
+The write side of Dolt (commit, branch checkout, merge) is still to come,
+each behind its own permission design (ADR-0087).

@@ -212,6 +212,7 @@ fn dialect_label_for_kind(kind: &ConnectionKind) -> Option<String> {
         ConnectionKind::D1 { .. } => "d1",
         ConnectionKind::Postgres { .. } => "postgres",
         ConnectionKind::MySql { .. } => "mysql",
+        ConnectionKind::Dolt { .. } => "dolt",
         ConnectionKind::Neon { .. } => "neon",
         ConnectionKind::Supabase { .. } => "supabase",
         ConnectionKind::AuroraDsql { .. } | ConnectionKind::AuroraDsqlIam { .. } => "aurora-dsql",
@@ -526,6 +527,14 @@ mod tests {
             })
             .as_deref(),
             Some("postgres")
+        );
+        // Dolt writes MySQL's SQL (ADR-0191).
+        assert_eq!(
+            dialect_label_for_kind(&ConnectionKind::Dolt {
+                keyring_url_ref: "r".into()
+            })
+            .as_deref(),
+            Some("mysql")
         );
     }
 

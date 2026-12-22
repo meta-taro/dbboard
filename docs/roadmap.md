@@ -22,7 +22,7 @@ below is left as it was written.
 | v1.0: contract mirrored to `dbboard-web` | In progress | The mirror pull request is open there; its CI waits for a maintainer to approve the run |
 | v1.0: sheets 001–003 executed by a person | Left | Needs a person at the app; not something an agent may sign off |
 | Dolt: read-only history | Done | v0.21.0, Commits tab |
-| Dolt: its own entry in the connection list | Left | |
+| Dolt: its own entry in the connection list | Done, off screen | ADR-0191. Unit tests for `kind = "dolt"` parsing, add/edit/delete, scoping, the `"dolt"` adapter id and contract drift, the form in both modes, and a live test against a throwaway Dolt server |
 | Dolt: commit, branch checkout, merge | Left | Each needs its permission design first (ADR-0087) |
 | MariaDB system-versioned tables | In progress | Live test against MariaDB 11.4 passes; the Commits tab is to be seen on screen |
 | XTDB: is the pg-wire adapter enough? | Left | A check before anything is built |
