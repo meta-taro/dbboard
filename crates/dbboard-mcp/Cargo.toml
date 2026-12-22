@@ -45,6 +45,8 @@ dbboard-turso = { path = "../dbboard-turso" }
 # Only tests implement `DatabaseAdapter` here (stub adapters seeded into the
 # cache); the service itself just consumes `Arc<dyn DatabaseAdapter>`.
 async-trait = { workspace = true }
+# Seeds the server that tests/live_mongodb_tree.rs reads (ignored by default).
+mongodb = { workspace = true }
 
 [lints]
 workspace = true

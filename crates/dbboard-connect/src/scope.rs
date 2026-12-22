@@ -18,7 +18,7 @@ use crate::BackendConfig;
 /// # Errors
 ///
 /// [`DbError::Capability`] for engines that hold one database per connection
-/// (libSQL, D1, Aurora DSQL, Firestore, `MongoDB` for now), and
+/// (libSQL, Aurora DSQL, Firestore), and
 /// [`DbError::Connection`] when the stored URL cannot be parsed.
 pub fn scoped_to_database(config: BackendConfig, database: &str) -> DbResult<BackendConfig> {
     // Blank cannot mean "the default": a caller that asks for a database and
@@ -43,6 +43,18 @@ pub fn scoped_to_database(config: BackendConfig, database: &str) -> DbResult<Bac
             url: with_database(&url, database)?,
             ssh,
         },
+        // `MongoDB` names its database in a field of its own, which wins over
+        // the URI's path, so the URI (and the password in it) is left alone.
+        BackendConfig::MongoDb(mut mongo) => {
+            mongo.database = Some(database.to_owned());
+            BackendConfig::MongoDb(mongo)
+        }
+        // The tree lists D1 databases by name; the adapter looks the id up.
+        BackendConfig::D1(mut d1) => {
+            d1.database_id = String::new();
+            d1.database_name = Some(database.to_owned());
+            BackendConfig::D1(d1)
+        }
         _ => {
             return Err(DbError::Capability(
                 "this connection holds a single database".into(),
@@ -57,6 +69,22 @@ pub fn scoped_to_database(config: BackendConfig, database: &str) -> DbResult<Bac
 /// every database only for one saved without.
 #[must_use]
 pub fn configured_database(config: &BackendConfig) -> Option<String> {
+    if let BackendConfig::MongoDb(mongo) = config {
+        // The same precedence the adapter applies when it connects.
+        return mongo
+            .database
+            .clone()
+            .filter(|db| !db.trim().is_empty())
+            .or_else(|| mongo_uri_database(&mongo.uri));
+    }
+    if let BackendConfig::D1(d1) = config {
+        let id = d1.database_id.trim();
+        return if id.is_empty() {
+            d1.database_name.clone()
+        } else {
+            Some(id.to_owned())
+        };
+    }
     let (BackendConfig::Postgres { url, .. }
     | BackendConfig::Neon { url, .. }
     | BackendConfig::Supabase { url, .. }
@@ -99,6 +127,22 @@ pub fn with_listing_default(config: BackendConfig) -> DbResult<BackendConfig> {
     }
 }
 
+/// The database a `mongodb://` or `mongodb+srv://` URI names in its path.
+///
+/// Read by hand rather than with the URL parser, which rejects the
+/// comma-separated host list of a replica set. The path is whatever follows
+/// the first `/` after the authority, up to the options.
+fn mongo_uri_database(uri: &str) -> Option<String> {
+    let rest = uri.split_once("://")?.1;
+    let path = rest.split_once('/')?.1;
+    let name = path.split('?').next().unwrap_or_default();
+    let decoded = percent_encoding::percent_decode_str(name)
+        .decode_utf8()
+        .ok()?
+        .into_owned();
+    (!decoded.is_empty()).then_some(decoded)
+}
+
 /// `url` with its path replaced by `database` as one percent-encoded segment.
 /// The error never carries the URL: it embeds the password.
 fn with_database(url: &str, database: &str) -> DbResult<String> {
@@ -117,6 +161,8 @@ mod tests {
     use super::{configured_database, scoped_to_database, with_listing_default};
     use crate::BackendConfig;
     use dbboard_core::DbError;
+    use dbboard_d1::D1Config;
+    use dbboard_mongodb::MongoConfig;
 
     fn url_of(config: &BackendConfig) -> &str {
         match config {
@@ -219,6 +265,90 @@ mod tests {
     #[test]
     fn a_single_database_engine_reports_none() {
         assert_eq!(configured_database(&BackendConfig::turso(":memory:")), None);
+    }
+
+    /// A `MongoDB` connection chooses its database with a field of its own,
+    /// so scoping sets that and leaves the URI — and its password — untouched
+    /// (ADR-0187).
+    #[test]
+    fn mongodb_is_scoped_by_its_database_field() {
+        let config = BackendConfig::MongoDb(MongoConfig {
+            uri: "mongodb://app:pw@h1:27017,h2:27017/?replicaSet=rs0".into(),
+            database: None,
+        });
+        let BackendConfig::MongoDb(scoped) = scoped_to_database(config, "shop").expect("scoped")
+        else {
+            panic!("still MongoDB")
+        };
+        assert_eq!(scoped.database.as_deref(), Some("shop"));
+        assert_eq!(
+            scoped.uri,
+            "mongodb://app:pw@h1:27017,h2:27017/?replicaSet=rs0"
+        );
+    }
+
+    /// The field wins over the URI, as the adapter decides; a URI path names
+    /// one when the field is blank; neither means every database.
+    #[test]
+    fn mongodb_reports_the_database_it_was_saved_with() {
+        let mongo = |uri: &str, database: Option<&str>| {
+            BackendConfig::MongoDb(MongoConfig {
+                uri: uri.into(),
+                database: database.map(str::to_owned),
+            })
+        };
+        let field = mongo("mongodb://h/shop", Some("crm"));
+        assert_eq!(configured_database(&field).as_deref(), Some("crm"));
+        let path = mongo(
+            "mongodb+srv://app:pw@cluster0.x.net/my%20db?retryWrites=true",
+            None,
+        );
+        assert_eq!(configured_database(&path).as_deref(), Some("my db"));
+        let blank_field = mongo("mongodb://h1,h2/shop", Some("  "));
+        assert_eq!(configured_database(&blank_field).as_deref(), Some("shop"));
+        for none in [
+            "mongodb://h:27017",
+            "mongodb://h:27017/",
+            "mongodb://h/?tls=true",
+        ] {
+            assert_eq!(configured_database(&mongo(none, None)), None, "{none}");
+        }
+    }
+
+    fn d1(database_id: &str, database_name: Option<&str>) -> BackendConfig {
+        BackendConfig::D1(D1Config {
+            account_id: "acc".into(),
+            database_id: database_id.into(),
+            api_token: "token".into(),
+            base_url: None,
+            database_name: database_name.map(str::to_owned),
+        })
+    }
+
+    /// D1 is scoped by name: the tree lists names, and the adapter finds the
+    /// id from the account's list (ADR-0188).
+    #[test]
+    fn d1_is_scoped_by_name_and_drops_any_saved_id() {
+        let BackendConfig::D1(scoped) = scoped_to_database(d1("", None), "shop").expect("scoped")
+        else {
+            panic!("still D1")
+        };
+        assert_eq!(scoped.database_name.as_deref(), Some("shop"));
+        assert_eq!(scoped.database_id, "");
+        assert_eq!(scoped.api_token, "token");
+    }
+
+    #[test]
+    fn d1_reports_a_saved_id_and_otherwise_none() {
+        assert_eq!(
+            configured_database(&d1("0d5f-a1", None)).as_deref(),
+            Some("0d5f-a1")
+        );
+        assert_eq!(configured_database(&d1(" ", None)), None);
+        assert_eq!(
+            configured_database(&d1("", Some("shop"))).as_deref(),
+            Some("shop")
+        );
     }
 
     /// A Postgres server falls back to a database named after the user when

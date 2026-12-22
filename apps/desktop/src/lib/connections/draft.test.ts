@@ -77,24 +77,15 @@ describe('requiredFields', () => {
   it('add requires id + name + non-secret kind fields', () => {
     expect(requiredFields('turso', 'add')).toEqual(['id', 'name', 'path']);
   });
-  it('add treats base_url as optional but token as required', () => {
-    expect(requiredFields('d1', 'add')).toEqual([
-      'id',
-      'name',
-      'account_id',
-      'database_id',
-      'token',
-    ]);
+  // A blank D1 database id lists every database in the account (ADR-0188).
+  it('add treats base_url and database_id as optional but token as required', () => {
+    expect(requiredFields('d1', 'add')).toEqual(['id', 'name', 'account_id', 'token']);
   });
   it('edit drops id and the secret field (blank secret keeps the stored one)', () => {
     // url is the secret for postgres → not required on edit.
     expect(requiredFields('postgres', 'edit')).toEqual(['name']);
-    // d1: token drops out on edit, non-secret account/database stay.
-    expect(requiredFields('d1', 'edit')).toEqual([
-      'name',
-      'account_id',
-      'database_id',
-    ]);
+    // d1: token drops out on edit, the non-secret account stays.
+    expect(requiredFields('d1', 'edit')).toEqual(['name', 'account_id']);
   });
 });
 
@@ -727,7 +718,7 @@ describe('mongodb', () => {
   });
 
   // The URI may name the database in its path, so the explicit field is
-  // optional — the adapter refuses a connection that names neither.
+  // optional; with neither, the connection lists every database (ADR-0187).
   it('requires only the uri on add, and nothing kind-specific on edit', () => {
     expect(requiredFields('mongodb', 'add')).toEqual(['id', 'name', 'uri']);
     expect(requiredFields('mongodb', 'edit')).toEqual(['name']);

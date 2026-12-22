@@ -849,6 +849,9 @@
               {#if f === 'database_id' && form.kind === 'firestore'}
                 <span class="hint">{i18n.t('conn-firestore-database-hint')}</span>
               {/if}
+              {#if f === 'database_id' && form.kind === 'd1'}
+                <span class="hint">{i18n.t('conn-d1-database-hint')}</span>
+              {/if}
               <!-- `uri` belongs to MongoDB alone, so it needs no kind guard. It
                    is masked like any other secret; the hint says why the
                    password is in it rather than in its own box. -->
