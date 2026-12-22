@@ -16003,3 +16003,40 @@ holding `kind = "dolt"` cannot be read by an older build, which refuses an
 unknown kind; existing `mysql` entries are untouched and need no migration.
 The write side of Dolt (commit, branch checkout, merge) is still to come,
 each behind its own permission design (ADR-0087).
+
+## ADR-0192 — XTDB needs its own flavor of the Postgres adapter (2026-12-23)
+
+**Status.** Accepted. A finding, recorded before anything is built.
+
+**Context.** The roadmap lists XTDB as a versioned database reached over
+the PostgreSQL wire, and asks first whether the shared pg-wire adapter is
+enough. It was checked against XTDB 2.2.1 (in-memory node, pgwire server)
+through `dbboard-postgres` unchanged, one adapter call at a time.
+
+**Finding.**
+
+| Call | Result |
+|---|---|
+| connect, ping | Works |
+| `list_tables` | Works; XTDB's own `xt` schema is listed beside `public` |
+| `describe_table` | Works; the system columns `_system_from`, `_valid_from` and so on are listed as columns |
+| `query` (a plain `SELECT`), `execute` (`INSERT`, `UPDATE`) | Works |
+| `query_read_only` (the agent's path and every history read) | Fails: XTDB does not parse `SET LOCAL`. `BEGIN READ ONLY` and a plain `SET statement_timeout` are accepted |
+| `foreign_keys`, `list_indexes` | Fails: XTDB does not parse `unnest` in the catalog query. XTDB has no foreign keys or secondary indexes to list |
+| `table_ddl` | Fails: no `pg_get_constraintdef` |
+| `list_databases` | Fails: no `has_database_privilege` |
+| A bitemporal query (`FOR ALL VALID_TIME`) | Runs on the server, but is refused by the read-only statement check, whose parser does not know the clause |
+
+**Decision.** XTDB gets its own flavor of the Postgres adapter, the way
+Neon and Aurora DSQL are flavors (ADR-0018, ADR-0021), detected by asking
+the server rather than by name. That flavor opens its read-only transaction
+without `SET LOCAL`; reports no foreign keys, indexes or DDL instead of
+failing on them; lists one database; keeps the system columns out of the
+column list; and reads history through `FOR VALID_TIME` / `FOR SYSTEM_TIME`
+in a `HistoryReader`, as MariaDB's system-versioned tables do (ADR-0189). The
+read-only check accepts those clauses for this flavor only.
+
+**Consequences.** Nothing ships from this ADR; it sets the work for the
+next roadmap row. Until then an XTDB server added as Postgres can be browsed
+and queried by hand, but an agent cannot read it and its structure view
+shows errors for keys and indexes.

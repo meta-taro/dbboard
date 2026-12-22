@@ -25,7 +25,8 @@ below is left as it was written.
 | Dolt: its own entry in the connection list | Done, off screen | ADR-0191. Unit tests for `kind = "dolt"` parsing, add/edit/delete, scoping, the `"dolt"` adapter id and contract drift, the form in both modes, and a live test against a throwaway Dolt server |
 | Dolt: commit, branch checkout, merge | Left | Each needs its permission design first (ADR-0087) |
 | MariaDB system-versioned tables | In progress | Live test against MariaDB 11.4 passes; the Commits tab is to be seen on screen |
-| XTDB: is the pg-wire adapter enough? | Left | A check before anything is built |
+| XTDB: is the pg-wire adapter enough? | Done, off screen | No: checked against XTDB 2.2.1 through the Postgres adapter (ADR-0192). Browsing and plain queries work; the read-only path, keys, indexes, DDL, the database list and history do not |
+| XTDB: its own flavor of the Postgres adapter | Left | What ADR-0192 lists: a read-only transaction without `SET LOCAL`, no keys or indexes, one database, history through `FOR VALID_TIME` / `FOR SYSTEM_TIME` |
 | TerminusDB | Left | New adapter |
 | Datomic | Left | New adapter, read-only |
 | Umbrachyx: read-only history and review | Done | v0.22.x–v0.25.1, Commits and Review tabs (ADR-0170, ADR-0176) |
