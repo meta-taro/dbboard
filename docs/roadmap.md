@@ -7,6 +7,35 @@ roadmap; the two are coordinated at the concept level only.
 Mark phases `✅ done` as they ship. Add concrete dates only after the
 fact; estimates belong in the issue tracker, not here.
 
+## Progress
+
+Where every open item on this page stands, kept at the top so it is read
+first. **Done** means it was seen working in the app built from `develop`
+(for what shipped earlier, when it shipped);
+**Done, off screen** is for something with nothing to see, and says what it
+was checked with; **In progress** and **Left** are what they say. The plan
+below is left as it was written.
+
+| Item | Status | Seen in / waiting on |
+|---|---|---|
+| v1.0: #161 settled | Done, off screen | Did not reproduce on 0.17.0 in the environment the report names (issue 0021 gate 1) |
+| v1.0: contract mirrored to `dbboard-web` | In progress | The mirror pull request is open there; its CI waits for a maintainer to approve the run |
+| v1.0: sheets 001–003 executed by a person | Left | Needs a person at the app; not something an agent may sign off |
+| Dolt: read-only history | Done | v0.21.0, Commits tab |
+| Dolt: its own entry in the connection list | Left | |
+| Dolt: commit, branch checkout, merge | Left | Each needs its permission design first (ADR-0087) |
+| MariaDB system-versioned tables | Left | Next to start |
+| XTDB: is the pg-wire adapter enough? | Left | A check before anything is built |
+| TerminusDB | Left | New adapter |
+| Datomic | Left | New adapter, read-only |
+| Umbrachyx: read-only history and review | Done | v0.22.x–v0.25.1, Commits and Review tabs (ADR-0170, ADR-0176) |
+| Redis-compatible stores, read-only | Done | v0.22.0, key browser |
+| Redis-compatible stores, writes | Left | Through the write policy (ADR-0087) |
+| Every database a login can read (Postgres, MySQL, MongoDB, D1) | Done, off screen | v0.20.0 and v0.33.0; MongoDB and D1 checked by live and contract tests, not on screen |
+| DuckDB | Left, deferred | A spike found it adds about 16 MB to the installer, and `COPY TO` writes files under read-only; waits for demand |
+| SQL Server, ClickHouse, Elasticsearch / OpenSearch, Oracle | Left | No slot; demand decides the order |
+| Bands 1–8 after 1.0 | Left | Band 1 opens at v1.1 |
+
 ## Release plan
 
 This page used to leave two questions unanswered: what the next version will
