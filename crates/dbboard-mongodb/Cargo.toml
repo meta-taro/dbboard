@@ -16,6 +16,9 @@ futures-util = { workspace = true }
 mongodb = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+# Remembers the sole database of a connection saved without one (ADR-0187).
+# The driver already runs on tokio, so this adds no runtime.
+tokio = { workspace = true, features = ["sync"] }
 
 [dev-dependencies]
 tokio = { workspace = true }

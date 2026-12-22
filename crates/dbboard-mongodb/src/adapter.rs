@@ -24,6 +24,7 @@ use mongodb::bson::{doc, Document};
 use mongodb::error::ErrorKind;
 use mongodb::options::ClientOptions;
 use mongodb::{Client, Database};
+use tokio::sync::OnceCell;
 
 use crate::command;
 use crate::document;
@@ -39,19 +40,51 @@ const APP_NAME: &str = "dbboard";
 /// cheap query against a collection of any size.
 const SCHEMA_SAMPLE_SIZE: i64 = 100;
 
+/// Where database-independent commands go.
+const ADMIN_DATABASE: &str = "admin";
+
+/// The server's own databases. They hold users, the oplog and sharding
+/// metadata, not anything an application stored, so the tree leaves them out
+/// the way the MySQL adapter leaves out `mysql` and `information_schema`.
+const SYSTEM_DATABASES: [&str; 3] = ["admin", "local", "config"];
+
+/// The application databases named in a `listDatabases` reply, sorted.
+fn database_names(reply: &Document) -> Vec<String> {
+    let mut names: Vec<String> = reply
+        .get_array("databases")
+        .map(|list| {
+            list.iter()
+                .filter_map(|entry| entry.as_document()?.get_str("name").ok())
+                .filter(|name| !SYSTEM_DATABASES.contains(name))
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default();
+    names.sort();
+    names
+}
+
 #[derive(Debug, Clone)]
 pub struct MongoConfig {
     /// A `mongodb://` or `mongodb+srv://` connection string.
     pub uri: String,
     /// The database to run commands against, or `None` to take the one the URI
-    /// names in its path. A command has to go somewhere, so a connection with
-    /// neither is refused rather than guessed at.
+    /// names in its path. A connection with neither lists the databases the
+    /// login can read instead of tables (ADR-0187); a command still has to go
+    /// somewhere, so it is refused until one is chosen rather than guessed at.
     pub database: Option<String>,
 }
 
 pub struct MongoAdapter {
     client: Client,
-    database: String,
+    /// `None` for a connection saved without a database: it answers
+    /// [`list_databases`](DatabaseAdapter::list_databases), and works in a
+    /// database only when the login can read exactly one (see [`Self::db`]).
+    database: Option<String>,
+    /// For a connection saved without a database: the one application
+    /// database the login can read, or `None` when there are several (or
+    /// none). Looked up once, the first time a command needs a database.
+    sole: OnceCell<Option<String>>,
 }
 
 /// Hand-written so the connection string never reaches a log line: it usually
@@ -74,9 +107,8 @@ impl MongoAdapter {
     ///
     /// # Errors
     ///
-    /// Returns [`DbError::Connection`] if the URI does not parse, if its SRV
-    /// record cannot be resolved, or if no database is named by either the
-    /// config or the URI.
+    /// Returns [`DbError::Connection`] if the URI does not parse, or if its SRV
+    /// record cannot be resolved.
     pub async fn connect(config: MongoConfig) -> DbResult<Self> {
         let mut options = ClientOptions::parse(&config.uri)
             .await
@@ -85,25 +117,44 @@ impl MongoAdapter {
 
         let database = config
             .database
-            .filter(|name| !name.is_empty())
-            .or_else(|| options.default_database.clone())
-            .ok_or_else(|| {
-                // Falling back to `admin` or `test` would run the caller's
-                // query somewhere they never named, which is worse than not
-                // connecting at all.
-                DbError::Connection(
-                    "the connection names no database: add one to the URI path or set it on the connection"
-                        .to_owned(),
-                )
-            })?;
+            .filter(|name| !name.trim().is_empty())
+            .or_else(|| options.default_database.clone());
 
         let client =
             Client::with_options(options).map_err(|e| DbError::Connection(e.to_string()))?;
-        Ok(Self { client, database })
+        Ok(Self {
+            client,
+            database,
+            sole: OnceCell::new(),
+        })
     }
 
-    fn db(&self) -> Database {
-        self.client.database(&self.database)
+    /// The database commands run against.
+    ///
+    /// A connection saved without one uses the login's only application
+    /// database when there is exactly one: the sidebar draws no database
+    /// level for a single database, so without this its table list would be
+    /// empty. With several, falling back to `admin` or `test` would run the
+    /// caller's query somewhere they never named, so it refuses instead.
+    async fn db(&self) -> DbResult<Database> {
+        if let Some(name) = self.database.as_deref() {
+            return Ok(self.client.database(name));
+        }
+        let sole = self
+            .sole
+            .get_or_try_init(|| async {
+                let mut names = self.list_databases().await?;
+                Ok::<_, DbError>((names.len() == 1).then(|| names.remove(0)))
+            })
+            .await?;
+        sole.as_deref()
+            .map(|name| self.client.database(name))
+            .ok_or_else(|| {
+                DbError::Query(
+                    "this connection names no database and the login can read several: choose a database in the sidebar, or save the connection with one"
+                        .to_owned(),
+                )
+            })
     }
 
     /// Classify `text`, send what it approved, and shape the reply.
@@ -121,6 +172,7 @@ impl MongoAdapter {
 
         let reply = self
             .db()
+            .await?
             .run_command(wire)
             .await
             .map_err(|e| query_error(&e))?;
@@ -135,6 +187,7 @@ impl MongoAdapter {
     async fn collect(&self, command: Document, limit: usize) -> DbResult<Vec<Document>> {
         let mut cursor = self
             .db()
+            .await?
             .run_cursor_command(command)
             .await
             .map_err(|e| query_error(&e))?;
@@ -178,6 +231,7 @@ impl DatabaseAdapter for MongoAdapter {
     fn capabilities(&self) -> Capabilities {
         Capabilities {
             has_describe_table: true,
+            has_list_databases: true,
             // Everything else stays off. MongoDB has no foreign keys or DDL to
             // reconstruct, and this adapter cannot write at all — advertising
             // `execute` and then refusing it is worse than never offering it.
@@ -186,7 +240,10 @@ impl DatabaseAdapter for MongoAdapter {
     }
 
     async fn ping(&self) -> DbResult<()> {
-        self.db()
+        // `ping` needs no particular database, and a connection saved without
+        // one still has to say whether the server answers.
+        self.client
+            .database(self.database.as_deref().unwrap_or(ADMIN_DATABASE))
             .run_command(doc! { "ping": 1 })
             .await
             .map(|_| ())
@@ -194,8 +251,15 @@ impl DatabaseAdapter for MongoAdapter {
     }
 
     async fn list_tables(&self) -> DbResult<Vec<TableInfo>> {
-        let names = self
-            .db()
+        // Without a database the tree lists databases, and each one lists its
+        // own collections through a connection scoped to it; this list is
+        // then empty. A login with one database lists that one's.
+        let db = match self.db().await {
+            Ok(db) => db,
+            Err(DbError::Query(_)) => return Ok(Vec::new()),
+            Err(other) => return Err(other),
+        };
+        let names = db
             .list_collection_names()
             .await
             .map_err(|e| DbError::Schema(e.to_string()))?;
@@ -223,6 +287,26 @@ impl DatabaseAdapter for MongoAdapter {
     async fn query_read_only(&self, sql: &str, max_rows: usize) -> DbResult<QueryResult> {
         // Truncate rather than error — the caller asked for a bounded read.
         self.run(sql, max_rows).await
+    }
+
+    /// The databases this login can read (ADR-0187), without the server's
+    /// own (`admin`, `local`, `config`).
+    ///
+    /// `authorizedDatabases` makes this work for an account that lacks the
+    /// cluster-wide `listDatabases` privilege: the server then answers with
+    /// the databases the account holds a privilege on, instead of refusing.
+    async fn list_databases(&self) -> DbResult<Vec<String>> {
+        let reply = self
+            .client
+            .database(ADMIN_DATABASE)
+            .run_command(doc! {
+                "listDatabases": 1,
+                "nameOnly": true,
+                "authorizedDatabases": true,
+            })
+            .await
+            .map_err(|e| DbError::Schema(e.to_string()))?;
+        Ok(database_names(&reply))
     }
 
     async fn describe_table(&self, table: &TableInfo) -> DbResult<TableSchema> {
@@ -271,7 +355,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_database_can_come_from_the_uri() {
-        assert_eq!(adapter().await.database, "shop");
+        assert_eq!(adapter().await.database.as_deref(), Some("shop"));
     }
 
     #[tokio::test]
@@ -282,20 +366,37 @@ mod tests {
         })
         .await
         .unwrap();
-        assert_eq!(adapter.database, "analytics");
+        assert_eq!(adapter.database.as_deref(), Some("analytics"));
     }
 
-    #[tokio::test]
-    async fn a_connection_that_names_no_database_anywhere_is_refused() {
-        // Guessing `admin` or `test` would put a query somewhere the caller
-        // did not ask for, which is worse than refusing to connect.
-        let error = MongoAdapter::connect(MongoConfig {
+    async fn unscoped() -> MongoAdapter {
+        MongoAdapter::connect(MongoConfig {
             uri: "mongodb://127.0.0.1:1".to_string(),
             database: None,
         })
         .await
-        .unwrap_err();
-        assert!(matches!(error, DbError::Connection(_)), "{error:?}");
+        .expect("a connection that names no database opens to list them")
+    }
+
+    #[test]
+    fn the_server_s_own_databases_are_left_out_and_the_rest_sorted() {
+        let reply = doc! { "databases": [
+            { "name": "shop" }, { "name": "admin" }, { "name": "local" },
+            { "name": "config" }, { "name": "analytics" },
+        ], "ok": 1 };
+        assert_eq!(database_names(&reply), ["analytics", "shop"]);
+    }
+
+    #[test]
+    fn a_reply_without_a_database_list_lists_nothing() {
+        assert!(database_names(&doc! { "ok": 1 }).is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_connection_that_names_no_database_opens_to_list_them() {
+        let adapter = unscoped().await;
+        assert_eq!(adapter.database, None);
+        assert!(adapter.capabilities().has_list_databases);
     }
 
     #[tokio::test]

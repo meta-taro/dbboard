@@ -299,7 +299,7 @@ const pt_BR: Partial<Record<MessageKey, string>> = {
   "conn-field-uri": "URI de conexão",
   "conn-field-uri-hint": "O URI inteiro, incluindo a senha: mongodb://… ou mongodb+srv://…. Ele é armazenado nas credenciais do sistema operacional, nunca em connections.toml.",
   "conn-field-database": "Banco de dados",
-  "conn-mongodb-database-hint": "Deixe em branco se o caminho do URI já indicar o banco de dados.",
+  "conn-mongodb-database-hint": "Deixe em branco para ver todos os bancos de dados que este login pode ler, a menos que o caminho do URI já indique um.",
   "conn-field-endpoint": "Endpoint do cluster",
   "conn-field-endpoint-hint": "O nome de host mostrado no console do DSQL, sem esquema; por exemplo abc123.dsql.ap-northeast-1.on.aws.",
   "conn-field-region": "Região da AWS",

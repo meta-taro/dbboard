@@ -299,7 +299,7 @@ const ru: Partial<Record<MessageKey, string>> = {
   "conn-field-uri": "URI подключения",
   "conn-field-uri-hint": "Полный URI, включая пароль: mongodb://… или mongodb+srv://…. Он хранится в хранилище учётных данных ОС, а не в connections.toml.",
   "conn-field-database": "База данных",
-  "conn-mongodb-database-hint": "Оставьте пустым, если путь в URI уже указывает базу данных.",
+  "conn-mongodb-database-hint": "Оставьте пустым, чтобы видеть все базы данных, доступные этому логину на чтение, — если путь в URI не указывает базу.",
   "conn-field-endpoint": "Конечная точка кластера",
   "conn-field-endpoint-hint": "Имя хоста, показанное в консоли DSQL, без схемы — например abc123.dsql.ap-northeast-1.on.aws.",
   "conn-field-region": "Регион AWS",

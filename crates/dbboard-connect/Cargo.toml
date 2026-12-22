@@ -10,6 +10,8 @@ description = "Resolve dbboard connection config + keyring secrets into a connec
 
 [dependencies]
 dbboard-core = { workspace = true }
+# Decodes the database name in a MongoDB URI path (scope.rs, ADR-0187).
+percent-encoding = { workspace = true }
 # connections.toml + OS keychain resolution (ADR-0013): entries and
 # secret refs come in, a BackendConfig comes out.
 dbboard-config = { workspace = true }

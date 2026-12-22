@@ -341,7 +341,7 @@ export const en = {
     "The whole URI, including the password — mongodb://… or mongodb+srv://…. It is stored in the OS keychain, never in connections.toml.",
   "conn-field-database": "Database",
   "conn-mongodb-database-hint":
-    "Leave blank if the URI's path already names the database.",
+    "Leave blank to see every database this login can read, unless the URI's path already names one.",
   // Aurora DSQL (IAM) — ADR-0103
   "conn-field-endpoint": "Cluster endpoint",
   "conn-field-endpoint-hint":
@@ -959,7 +959,7 @@ const ja: Partial<Record<MessageKey, string>> = {
     "パスワードを含む URI 全体を入力してください（mongodb://… または mongodb+srv://…）。OS のキーチェーンに保存され、connections.toml には書き込まれません。",
   "conn-field-database": "データベース",
   "conn-mongodb-database-hint":
-    "URI のパスでデータベース名を指定している場合は空欄のままで構いません。",
+    "空欄にすると、このログインで読めるデータベースをすべて表示します。URI のパスで指定している場合は、そのデータベースを使います。",
   // Aurora DSQL (IAM) — ADR-0103
   "conn-field-endpoint": "クラスターエンドポイント",
   "conn-field-endpoint-hint":

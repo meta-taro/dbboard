@@ -299,7 +299,7 @@ const zh_CN: Partial<Record<MessageKey, string>> = {
   "conn-field-uri": "连接 URI",
   "conn-field-uri-hint": "包含密码的完整 URI — mongodb://… 或 mongodb+srv://…。它保存在操作系统的凭据管理器中，绝不会写入 connections.toml。",
   "conn-field-database": "数据库",
-  "conn-mongodb-database-hint": "如果 URI 的路径中已指定数据库，请留空。",
+  "conn-mongodb-database-hint": "留空即显示此登录可读取的所有数据库；如果 URI 的路径已指定数据库，则使用该数据库。",
   "conn-field-endpoint": "集群端点",
   "conn-field-endpoint-hint": "DSQL 控制台中显示的主机名，不含协议前缀 — 例如 abc123.dsql.ap-northeast-1.on.aws。",
   "conn-field-region": "AWS 区域",

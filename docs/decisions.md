@@ -15816,3 +15816,47 @@ row and column indices, which is a rebuild of how it is drawn. The grid is
 named, navigable and reports its row count; a full screen-reader reading of
 it waits for that rebuild.
 
+
+## ADR-0187 — A MongoDB connection without a database lists the login's databases (2026-12-22)
+
+**Context.** ADR-0162 let a Postgres or MySQL connection saved without a
+database show every database its login can open. MongoDB was left out: its
+adapter refused to connect unless the connection or the URI named a
+database, because a command has to run somewhere and guessing `admin` or
+`test` would run it where nobody asked. `docs/every-database.md` lists
+MongoDB as the third step, and the request it answers was for every engine
+that can do this, not only the first two.
+
+**Decision.**
+
+- **Connecting no longer needs a database.** The adapter keeps it as
+  `Option<String>`. `list_databases` runs `listDatabases` on `admin` with
+  `nameOnly` and `authorizedDatabases`, and leaves out `admin`, `local` and
+  `config`. `authorizedDatabases` matters: without it an account lacking the
+  cluster-wide privilege gets a refusal, with it the server answers with the
+  databases the account holds a privilege on.
+- **Scoping sets the connection's database field and leaves the URI alone.**
+  The field already won over the URI's path, so `scoped_to_database` does not
+  rewrite a string that carries the password, and does not have to parse a
+  replica-set URI (`h1,h2`) that the URL parser rejects.
+  `configured_database` reads the field first and the URI's path second, the
+  same precedence the adapter applies.
+- **No database, several readable: nothing runs.** The connection's own table
+  list is empty (the tree lists databases instead) and a command is refused
+  with a message that says to choose one. The rule of the original adapter
+  stands: a query never lands in a database nobody named.
+- **No database, exactly one readable: that one.** The sidebar draws no
+  database level for a single database (ADR-0162), so without this the
+  connection would show an empty list. The adapter looks the sole database up
+  once, the first time a command needs one, and uses it.
+
+**Consequences.** A MongoDB connection behaves like a Postgres one saved
+without a database: a tree of databases, each opened on first expand. MCP
+tools take no database argument (as for Postgres), so an agent working
+through a connection saved without a database and with several readable gets
+the refusal and should be pointed at a connection saved with one. The single
+database is remembered for the life of the adapter; a database created after
+that is seen on the next reconnect.
+
+**Relates to.** ADR-0095 (the MongoDB adapter), ADR-0162 (every database a
+connection can see), `docs/every-database.md`.

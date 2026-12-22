@@ -40,7 +40,7 @@ one database from one connection, dbboard shows them all.
 |---|---|---|
 | **MySQL** | Every database the account has privileges on | Drop the `DATABASE()` filter when no database is set, and leave out `mysql`, `information_schema`, `performance_schema` and `sys` |
 | **PostgreSQL / Neon / Supabase** | Every schema, but **only inside the database it connected to** | List `pg_database` (no templates, `datallowconn` only), then open a pool **per database** when that database is expanded. Postgres has no cross-database queries |
-| **MongoDB** | Every database the user can read (`listDatabases`) | List databases, then collections per database. Today the adapter is pinned to one |
+| **MongoDB** | Every database the user can read (`listDatabases`) | List databases, then collections per database. Done in v0.33 (ADR-0187): the database is a field of its own, so a scoped connection sets it and leaves the URI alone |
 | **Cloudflare D1** | One database per `database_id`, but the **same API token** can list the account's databases | `GET /accounts/{id}/d1/database`, and one HTTP client per database id. This needs the token to carry account-level D1 read access; a token scoped to one database lists one entry |
 | **Aurora DSQL** | One fixed database | Nothing: one level |
 | **Turso / libSQL, SQLite** | One database | Nothing. Listing a Turso organisation needs a platform token, which a connection does not hold |
@@ -82,6 +82,9 @@ node above it rather than a parent with a single child.
 **Status (2026-10-06):** steps 1 and 2 are done (ADR-0161, ADR-0162,
 ADR-0163). v0.20 ships with MySQL and the Postgres family, and MongoDB and D1
 move to a later slot.
+
+**Status (2026-12-22):** step 3's MongoDB half is done (ADR-0187) and is
+reserved for v0.33. D1 remains.
 
 Each step can ship on its own. A step that is not finished when v0.20 is cut
 moves to the next slot, as every slot's unfinished content does.

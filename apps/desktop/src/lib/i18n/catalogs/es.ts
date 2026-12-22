@@ -299,7 +299,7 @@ const es: Partial<Record<MessageKey, string>> = {
   "conn-field-uri": "URI de conexión",
   "conn-field-uri-hint": "El URI completo, incluida la contraseña: mongodb://… o mongodb+srv://…. Se guarda en el llavero del sistema operativo, nunca en connections.toml.",
   "conn-field-database": "Base de datos",
-  "conn-mongodb-database-hint": "Déjalo en blanco si la ruta del URI ya indica la base de datos.",
+  "conn-mongodb-database-hint": "Déjalo en blanco para ver todas las bases de datos que este usuario puede leer, salvo que la ruta del URI ya indique una.",
   "conn-field-endpoint": "Endpoint del clúster",
   "conn-field-endpoint-hint": "El nombre de host que aparece en la consola de DSQL, sin esquema; por ejemplo abc123.dsql.ap-northeast-1.on.aws.",
   "conn-field-region": "Región de AWS",

@@ -299,7 +299,7 @@ const zh_TW: Partial<Record<MessageKey, string>> = {
   "conn-field-uri": "連線 URI",
   "conn-field-uri-hint": "包含密碼的完整 URI — mongodb://… 或 mongodb+srv://…。它會儲存在作業系統的認證管理員中，絕不會寫入 connections.toml。",
   "conn-field-database": "資料庫",
-  "conn-mongodb-database-hint": "若 URI 的路徑已指定資料庫，請留白。",
+  "conn-mongodb-database-hint": "留白即顯示此登入可讀取的所有資料庫；若 URI 的路徑已指定資料庫，則使用該資料庫。",
   "conn-field-endpoint": "叢集端點",
   "conn-field-endpoint-hint": "DSQL 主控台中顯示的主機名稱，不含通訊協定前綴 — 例如 abc123.dsql.ap-northeast-1.on.aws。",
   "conn-field-region": "AWS 區域",

@@ -299,7 +299,7 @@ const de: Partial<Record<MessageKey, string>> = {
   "conn-field-uri": "Verbindungs-URI",
   "conn-field-uri-hint": "Die vollständige URI einschließlich Passwort – mongodb://… oder mongodb+srv://…. Sie wird im Schlüsselspeicher des Betriebssystems abgelegt, niemals in connections.toml.",
   "conn-field-database": "Datenbank",
-  "conn-mongodb-database-hint": "Leer lassen, wenn der Pfad der URI die Datenbank bereits angibt.",
+  "conn-mongodb-database-hint": "Leer lassen, um alle Datenbanken zu sehen, die dieses Login lesen darf – sofern der Pfad der URI keine angibt.",
   "conn-field-endpoint": "Cluster-Endpunkt",
   "conn-field-endpoint-hint": "Der in der DSQL-Konsole angezeigte Hostname, ohne Schema – zum Beispiel abc123.dsql.ap-northeast-1.on.aws.",
   "conn-field-region": "AWS-Region",

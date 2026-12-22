@@ -299,7 +299,7 @@ const ko: Partial<Record<MessageKey, string>> = {
   "conn-field-uri": "연결 URI",
   "conn-field-uri-hint": "비밀번호를 포함한 전체 URI — mongodb://… 또는 mongodb+srv://…. connections.toml이 아닌 OS 키체인에 저장됩니다.",
   "conn-field-database": "데이터베이스",
-  "conn-mongodb-database-hint": "URI의 경로에 이미 데이터베이스 이름이 있으면 비워 두세요.",
+  "conn-mongodb-database-hint": "비워 두면 이 로그인이 읽을 수 있는 모든 데이터베이스를 보여 줍니다. URI 경로에 이름이 있으면 그 데이터베이스를 씁니다.",
   "conn-field-endpoint": "클러스터 엔드포인트",
   "conn-field-endpoint-hint": "DSQL 콘솔에 표시된 호스트 이름(스킴 제외). 예: abc123.dsql.ap-northeast-1.on.aws.",
   "conn-field-region": "AWS 리전",
