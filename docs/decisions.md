@@ -15816,3 +15816,84 @@ row and column indices, which is a rebuild of how it is drawn. The grid is
 named, navigable and reports its row count; a full screen-reader reading of
 it waits for that rebuild.
 
+
+## ADR-0187 — A MongoDB connection without a database lists the login's databases (2026-12-22)
+
+**Context.** ADR-0162 let a Postgres or MySQL connection saved without a
+database show every database its login can open. MongoDB was left out: its
+adapter refused to connect unless the connection or the URI named a
+database, because a command has to run somewhere and guessing `admin` or
+`test` would run it where nobody asked. `docs/every-database.md` lists
+MongoDB as the third step, and the request it answers was for every engine
+that can do this, not only the first two.
+
+**Decision.**
+
+- **Connecting no longer needs a database.** The adapter keeps it as
+  `Option<String>`. `list_databases` runs `listDatabases` on `admin` with
+  `nameOnly` and `authorizedDatabases`, and leaves out `admin`, `local` and
+  `config`. `authorizedDatabases` matters: without it an account lacking the
+  cluster-wide privilege gets a refusal, with it the server answers with the
+  databases the account holds a privilege on.
+- **Scoping sets the connection's database field and leaves the URI alone.**
+  The field already won over the URI's path, so `scoped_to_database` does not
+  rewrite a string that carries the password, and does not have to parse a
+  replica-set URI (`h1,h2`) that the URL parser rejects.
+  `configured_database` reads the field first and the URI's path second, the
+  same precedence the adapter applies.
+- **No database, several readable: nothing runs.** The connection's own table
+  list is empty (the tree lists databases instead) and a command is refused
+  with a message that says to choose one. The rule of the original adapter
+  stands: a query never lands in a database nobody named.
+- **No database, exactly one readable: that one.** The sidebar draws no
+  database level for a single database (ADR-0162), so without this the
+  connection would show an empty list. The adapter looks the sole database up
+  once, the first time a command needs one, and uses it.
+
+**Consequences.** A MongoDB connection behaves like a Postgres one saved
+without a database: a tree of databases, each opened on first expand. MCP
+tools take no database argument (as for Postgres), so an agent working
+through a connection saved without a database and with several readable gets
+the refusal and should be pointed at a connection saved with one. The single
+database is remembered for the life of the adapter; a database created after
+that is seen on the next reconnect.
+
+**Relates to.** ADR-0095 (the MongoDB adapter), ADR-0162 (every database a
+connection can see), `docs/every-database.md`.
+
+## ADR-0188 — A D1 connection without a database id lists the account's databases (2026-12-22)
+
+**Context.** The last engine of `docs/every-database.md` step 3. A D1
+connection names an account and a database id, and the API token that
+reaches it may be one that reads every D1 database in the account. Cloudflare
+lists them at `GET /accounts/{account}/d1/database`. The form required the id,
+so a person with ten databases saved ten connections.
+
+**Decision.**
+
+- **A blank id means the account.** `list_databases` walks the list endpoint
+  (100 per page, at most 50 pages, stopping on an empty page or at
+  `total_count`) and returns the names, sorted. `ping` on such a connection
+  reads one page, which proves the token and the account without a database
+  to `SELECT 1` in.
+- **The tree names databases, and the adapter finds the id.** The tree and
+  `Target` carry a name, which is what a person reads; the `/raw` endpoint
+  wants an id. Scoping therefore sets a new `D1Config::database_name` and
+  clears the id, and the adapter looks the name up in the same list the first
+  time a statement needs it, then keeps the endpoint. Putting ids in the tree
+  would have shown 36-character UUIDs where names belong.
+- **Several databases and none chosen: nothing runs; exactly one: that one.**
+  The same two rules as MongoDB (ADR-0187), for the same reasons.
+- **A token limited to one database is not worked around.** Cloudflare
+  refuses it the list, and that refusal is what the sidebar shows. The form's
+  hint says what the token needs.
+
+**Consequences.** Verified against the documented shape of the list reply
+only: the parsing, paging and lookup are unit-tested, and there is no live
+account in CI or on the maintainer's machine for the list endpoint. The
+existing live round-trip test (`crates/dbboard-d1/tests/rest_roundtrip.rs`)
+covers a saved id, which is unchanged. A database renamed while a connection
+is open keeps working until the adapter is rebuilt, because the id was
+resolved once.
+
+**Relates to.** ADR-0162, ADR-0187, `docs/every-database.md`.

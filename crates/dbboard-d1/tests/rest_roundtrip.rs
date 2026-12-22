@@ -14,6 +14,7 @@ fn config_from_env() -> Option<D1Config> {
         database_id: std::env::var("DBBOARD_D1_DATABASE_ID").ok()?,
         api_token: std::env::var("DBBOARD_D1_TOKEN").ok()?,
         base_url: std::env::var("DBBOARD_D1_BASE_URL").ok(),
+        database_name: None,
     })
 }
 
@@ -133,6 +134,7 @@ async fn http_base_url_failure_does_not_leak_the_url() {
         // Plain http:// is rejected by `https_only(true)` set in
         // `D1Adapter::connect`, so this fires the transport error path.
         base_url: Some("http://leak-marker.invalid".to_string()),
+        database_name: None,
     };
     // `D1Adapter` is not `Debug`, so unwrap_err / expect_err are off
     // the table — drive the match by hand.

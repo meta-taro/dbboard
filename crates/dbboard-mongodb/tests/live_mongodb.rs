@@ -278,3 +278,123 @@ async fn a_command_the_server_turns_down_is_the_callers_fault() {
         .unwrap_err();
     assert!(matches!(error, DbError::Query(_)), "{error:?}");
 }
+
+/// The URI with its database path removed, so the adapter opens unscoped.
+fn server_only(uri: &str) -> String {
+    let (scheme, rest) = uri.split_once("://").expect("a URI has a scheme");
+    let (authority, tail) = rest.split_once('/').unwrap_or((rest, ""));
+    let query = tail
+        .split_once('?')
+        .map(|(_, q)| format!("?{q}"))
+        .unwrap_or_default();
+    format!("{scheme}://{authority}/{query}")
+}
+
+#[tokio::test]
+#[ignore = "needs a MongoDB server; see the module docs"]
+async fn a_connection_without_a_database_lists_the_application_databases() {
+    let Some(uri) = uri() else { return };
+    seed(&uri, "listed_db_probe", vec![doc! { "a": 1 }]).await;
+    let seeded = Client::with_uri_str(&uri)
+        .await
+        .expect("driver connects")
+        .default_database()
+        .expect("the URI names a database")
+        .name()
+        .to_owned();
+
+    let adapter = MongoAdapter::connect(MongoConfig {
+        uri: server_only(&uri),
+        database: None,
+    })
+    .await
+    .expect("an unscoped connection opens");
+    adapter
+        .ping()
+        .await
+        .expect("an unscoped connection still pings");
+
+    let databases = adapter.list_databases().await.expect("listing works");
+    assert!(
+        databases.contains(&seeded),
+        "{seeded} missing from {databases:?}"
+    );
+    for system in ["admin", "local", "config"] {
+        assert!(!databases.iter().any(|d| d == system), "{databases:?}");
+    }
+    // Two application databases at least (the seeded one and the second one
+    // below), so the connection itself is in none of them: no tables, and a
+    // query says to choose one rather than running somewhere unnamed.
+    let second = Client::with_uri_str(&uri).await.expect("driver connects");
+    second
+        .database("dbboard_test_second")
+        .collection::<Document>("probe")
+        .insert_one(doc! { "a": 1 })
+        .await
+        .expect("seeding works");
+    let adapter = MongoAdapter::connect(MongoConfig {
+        uri: server_only(&uri),
+        database: None,
+    })
+    .await
+    .expect("an unscoped connection opens");
+    assert!(adapter.list_tables().await.expect("no error").is_empty());
+    let Err(DbError::Query(message)) = adapter.query(r#"{"find": "probe"}"#).await else {
+        panic!("a query with no database chosen should be refused")
+    };
+    assert!(message.contains("choose a database"), "{message}");
+
+    // Choosing one is a connection scoped to it, as the tree opens it.
+    let scoped = MongoAdapter::connect(MongoConfig {
+        uri: server_only(&uri),
+        database: Some(seeded),
+    })
+    .await
+    .expect("a scoped connection opens");
+    let tables = scoped.list_tables().await.expect("listing works");
+    assert!(
+        tables.iter().any(|t| t.name == "listed_db_probe"),
+        "{tables:?}"
+    );
+}
+
+/// A login that can read exactly one database works in it without naming it
+/// (ADR-0187): the sidebar draws no level for one database, so the
+/// connection's own list has to be that database's collections.
+///
+/// Needs a server of its own holding one application database, named by
+/// `DBBOARD_TEST_MONGODB_SOLE_URI` (no database in the path), because the
+/// shared test server holds several.
+#[tokio::test]
+#[ignore = "needs a MongoDB server holding one database; see the doc comment"]
+async fn a_login_with_one_database_works_in_it_unnamed() {
+    let Some(uri) = std::env::var("DBBOARD_TEST_MONGODB_SOLE_URI")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+    else {
+        return;
+    };
+    let adapter = MongoAdapter::connect(MongoConfig {
+        uri,
+        database: None,
+    })
+    .await
+    .expect("an unscoped connection opens");
+    let databases = adapter.list_databases().await.expect("listing works");
+    assert_eq!(
+        databases.len(),
+        1,
+        "the server should hold one: {databases:?}"
+    );
+
+    let tables = adapter.list_tables().await.expect("listing works");
+    assert!(
+        !tables.is_empty(),
+        "the sole database's collections are listed"
+    );
+    let first = &tables[0].name;
+    adapter
+        .query(&format!(r#"{{"find": "{first}", "limit": 1}}"#))
+        .await
+        .expect("a query runs in the sole database");
+}

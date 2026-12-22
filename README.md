@@ -38,8 +38,9 @@ refused. Passwords never reach the agent.
 → [MCP server](#mcp-server)
 
 **One login can see a dozen databases.** Leave the database name blank when
-you add a Postgres or MySQL connection, and the sidebar lists every database
-that account can open, with its schemas and tables beneath. Click a table and
+you add a Postgres, MySQL or MongoDB connection (or the database id of a
+Cloudflare D1 one), and the sidebar lists every database that account can
+open, with its schemas, tables or collections beneath. Click a table and
 the editor runs in that database; the label next to *Run* says which.
 
 **Someone needs one value fixed, without writing an `UPDATE`.** Open the
@@ -474,7 +475,7 @@ sidebar's *Select top 100* generates one for you:
 | Variable | Purpose |
 |---|---|
 | `DBBOARD_MONGODB_URI` | The whole connection URI, `mongodb://…` or `mongodb+srv://…`. Selects the MongoDB backend. The password rides in the URI's authority, so treat the variable itself as the secret. |
-| `DBBOARD_MONGODB_DATABASE` | _(optional)_ Database name. Omit it when the URI's path already names one. |
+| `DBBOARD_MONGODB_DATABASE` | _(optional)_ Database name. Omit it when the URI's path already names one. With neither, the connection lists every database the login can read. |
 
 ```sh
 # A local server started with:

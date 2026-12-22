@@ -9,6 +9,27 @@ public API is the HTTP contract in
 
 ## [Unreleased]
 
+## [0.33.0] — 2026-12-22 — Every database a login can read, on MongoDB and D1 too
+
+### Added
+
+- **A MongoDB connection can leave the database blank, and then lists every
+  database the login can read.** The sidebar shows them as a tree, each
+  listing its collections the first time it is opened, and clicking a
+  collection points browsing and queries at its database. The server's own
+  databases (`admin`, `local`, `config`) are left out, and a login without
+  the cluster-wide `listDatabases` privilege still sees the databases it
+  holds a privilege on. A login that can read only one database shows that
+  one's collections directly, as before. A connection saved with a database,
+  in the field or in the URI's path, looks exactly as it did (ADR-0187).
+- **A Cloudflare D1 connection can leave the database id blank, and then
+  lists every database in the account.** Each one opens by name the first
+  time it is expanded; dbboard finds its id from the same list. The API token
+  has to be allowed to read the account's D1 databases; a token limited to
+  one database gets Cloudflare's refusal in the sidebar. An account with one
+  database shows its tables directly, and a connection saved with an id looks
+  exactly as it did (ADR-0188).
+
 ## [0.32.0] — 2026-12-18 — Usable from the keyboard, readable at any contrast
 
 ### Added
