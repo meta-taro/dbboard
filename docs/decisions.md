@@ -16040,3 +16040,68 @@ read-only check accepts those clauses for this flavor only.
 next roadmap row. Until then an XTDB server added as Postgres can be browsed
 and queried by hand, but an agent cannot read it and its structure view
 shows errors for keys and indexes.
+
+## ADR-0193 — XTDB, detected, as a flavor of the Postgres adapter (2026-12-23)
+
+**Status.** Accepted. Implements ADR-0192.
+
+**Context.** ADR-0192 measured what XTDB 2.2.1 refuses through the
+unchanged Postgres adapter. Building the flavor measured a little more on
+the same version: `SET TRANSACTION READ ONLY` is accepted after `BEGIN` and
+enforced (`DML is not allowed in a READ ONLY transaction`); a plain
+`SET statement_timeout` is accepted, not enforced, and survives `ROLLBACK`;
+there is no `DECLARE CURSOR`; `information_schema` reports no primary key,
+although `_id` is one on every table; every write reports 0 affected rows;
+and a quoted value written to a numeric column is stored as text, changing
+the column's type.
+
+**Decision.**
+
+- *Detection, not a kind.* The adapter asks `SELECT 1 FROM xt.txs LIMIT 1`
+  when a `postgres` connection opens, and any failure means "not XTDB", as
+  for Dolt (ADR-0165). Connections declared Neon, Supabase or Aurora DSQL
+  are not asked. Following ADR-0191, where detection alone kept the base
+  id, an XTDB server keeps `id() = "postgres"`: no new adapter id, no
+  contract change, and no XTDB entry in the add-connection form in this
+  change. A kind of its own can follow the way Dolt's did.
+- *Read-only transaction.* `SET TRANSACTION READ ONLY` alone. The timeout
+  is not sent: it would cancel nothing and stay on the pooled connection.
+  The row cap streams the portal, as on Aurora DSQL.
+- *Capabilities.* No foreign keys, indexes or table DDL, so the structure
+  view, the relationship sweep and the dump skip them; asked anyway, keys
+  and indexes are empty and DDL is a capability error. The database list
+  is `current_database()`. `describe_table` leaves out `_system_from`,
+  `_system_to`, `_valid_from` and `_valid_to` and numbers the rest as
+  `SELECT *` returns them.
+- *Primary key.* Reported as the server reports it, which is none. Saying
+  `_id` would turn on in-place editing, and with the two write behaviours
+  above an edit would store `'11'` as text in a number column and then
+  report that no row matched. The cost is that the Commits tab's per-row
+  history and *Last changed by*, which the panel offers only for a table
+  with a declared key, are not reachable on screen yet; the reader answers
+  both.
+- *History.* A `HistoryReader` over system time, shaped like ADR-0189's: a
+  commit is an instant (one XTDB transaction), the log is the instants at
+  which a row of a table in `public` began or stopped being current
+  (`FOR ALL SYSTEM_TIME`), a diff between two instants is the versions
+  current at exactly one of them, paired by `_id`, a row's history is one
+  `_id`'s versions, and blame is the `_system_from` of each current row.
+  Valid time is left at XTDB's default, the present.
+- *The read-only check.* Two paths, so that nothing typed by an agent goes
+  unchecked. The history reader runs only SQL it built from catalog names
+  and an instant it validated as a timestamp, inside the engine-enforced
+  read-only transaction, without the statement check. An agent's query on
+  XTDB goes through `classify_read_only_temporal`: temporal clauses whose
+  operands are literals (a string, `TIMESTAMP '…'`, `DATE '…'`,
+  `CURRENT_TIMESTAMP`, `CURRENT_DATE`, `NULL`) are cut out of a copy by
+  byte range, and the rest is checked as usual. A cut clause cannot hold a
+  statement or a subquery; a clause with any other operand stays in the
+  text and is refused by the parser. Other Postgres servers keep the plain
+  check.
+
+**Consequences.** An XTDB node added as Postgres can be browsed, queried by
+an agent, and its Commits tab shows the log and diffs. The structure view
+shows no errors. Editing stays off. The per-row history on screen needs
+either a declared-key answer that does not also enable editing, or a panel
+that can be told the key; that is the next step, together with seeing the
+tab on screen.

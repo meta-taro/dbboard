@@ -23,6 +23,20 @@ public API is the HTTP contract in
   "keeps only its latest value" note. Explicit period columns are found
   through `information_schema.PERIODS` on MariaDB 11.4 and later; older
   servers are read with the implicit `row_start` / `row_end` names.
+- **XTDB is recognised over its PostgreSQL wire** (ADR-0193). Add an
+  XTDB node as a PostgreSQL connection; the adapter asks the server at
+  connect whether it is XTDB and, when it is, reads it the way XTDB
+  allows. An agent can query it, including with `FOR SYSTEM_TIME` and
+  `FOR VALID_TIME` clauses whose operands are literals; the structure view
+  no longer shows errors for keys, indexes and DDL, which XTDB does not
+  have; the database list is the one database a node serves; and the
+  `_system_from`, `_system_to`, `_valid_from` and `_valid_to` columns are
+  left out of the column list. Its system time fills the Commits tab: each
+  instant at which a row of a table in `public` changed is one entry, and a
+  diff between two instants pairs the rows by `_id`. Editing cells in place
+  stays off for XTDB, because it reports no affected rows and stores a
+  quoted number as text. The connection keeps the id `postgres`, and there
+  is no XTDB entry in the add-connection form.
 - **Dolt has its own entry in the connection list** (ADR-0191). Pick
   *Dolt* in the add-connection form and fill in the server as for MySQL:
   same fields, port 3306, an optional SSH bastion, every database listed

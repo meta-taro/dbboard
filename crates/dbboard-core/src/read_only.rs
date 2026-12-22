@@ -37,7 +37,7 @@ pub struct ReadOnlyViolation {
 }
 
 impl ReadOnlyViolation {
-    fn new(reason: impl Into<String>) -> Self {
+    pub(crate) fn new(reason: impl Into<String>) -> Self {
         Self {
             reason: reason.into(),
         }
@@ -129,14 +129,18 @@ pub fn is_single_read_only_statement(sql: &str, dialect: SqlDialect) -> bool {
     check_read_only(sql, dialect).is_ok()
 }
 
-fn parse(sql: &str, dialect: SqlDialect) -> Result<Vec<Statement>, ReadOnlyViolation> {
-    // Own the dialect behind a trait object so the two arms share the
-    // single `parse_sql` call rather than duplicating it per dialect.
-    let parser_dialect: Box<dyn Dialect> = match dialect {
+/// The `sqlparser` grammar for `dialect`, behind a trait object so callers
+/// share one `parse_sql` / tokenizer call rather than one per dialect.
+pub(crate) fn parser_dialect(dialect: SqlDialect) -> Box<dyn Dialect> {
+    match dialect {
         SqlDialect::Postgres => Box::new(PostgreSqlDialect {}),
         SqlDialect::Sqlite => Box::new(SQLiteDialect {}),
         SqlDialect::MySql => Box::new(MySqlDialect {}),
-    };
+    }
+}
+
+fn parse(sql: &str, dialect: SqlDialect) -> Result<Vec<Statement>, ReadOnlyViolation> {
+    let parser_dialect = parser_dialect(dialect);
     Parser::parse_sql(parser_dialect.as_ref(), sql)
         .map_err(|e| ReadOnlyViolation::new(format!("could not parse SQL ({e})")))
 }

@@ -26,7 +26,7 @@ below is left as it was written.
 | Dolt: commit, branch checkout, merge | Left | Each needs its permission design first (ADR-0087) |
 | MariaDB system-versioned tables | In progress | Live test against MariaDB 11.4 passes; the Commits tab is to be seen on screen |
 | XTDB: is the pg-wire adapter enough? | Done, off screen | No: checked against XTDB 2.2.1 through the Postgres adapter (ADR-0192). Browsing and plain queries work; the read-only path, keys, indexes, DDL, the database list and history do not |
-| XTDB: its own flavor of the Postgres adapter | Left | What ADR-0192 lists: a read-only transaction without `SET LOCAL`, no keys or indexes, one database, history through `FOR VALID_TIME` / `FOR SYSTEM_TIME` |
+| XTDB: its own flavor of the Postgres adapter | Done, off screen | ADR-0193. Unit tests for detection, the read-only preamble, the capabilities, the temporal-clause check and every history SQL builder and parser; `tests/xtdb_live.rs` against XTDB 2.2.1 for the browse, agent-read and history paths. Not yet seen on screen, and a row's history and *Last changed by* need a key the structure view does not report |
 | TerminusDB | Left | New adapter |
 | Datomic | Left | New adapter, read-only |
 | Umbrachyx: read-only history and review | Done | v0.22.x–v0.25.1, Commits and Review tabs (ADR-0170, ADR-0176) |
