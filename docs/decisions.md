@@ -15897,3 +15897,77 @@ is open keeps working until the adapter is rebuilt, because the id was
 resolved once.
 
 **Relates to.** ADR-0162, ADR-0187, `docs/every-database.md`.
+
+## ADR-0189 — MariaDB system-versioned tables fill the history views (2026-12-23)
+
+**Status.** Accepted.
+
+**Context.** ADR-0165 shaped the history views (a commit log, one row's
+past values, a diff between two commits, who last changed each row) so that
+sources other than Dolt could fill them, and named MariaDB system-versioned
+tables as the next. Those tables keep every past version of a row with the
+times it became and stopped being current, reached through `FOR
+SYSTEM_TIME`. There are no commits, no authors and no messages, and MariaDB
+stamps each statement rather than each transaction.
+
+**Decision.**
+
+- A MySQL-wire connection that is not Dolt gets a history reader when the
+  login can see at least one table whose `information_schema.TABLES.TABLE_TYPE`
+  is `SYSTEM VERSIONED`. Asked once at connect, like Dolt's detection; a
+  failure means no history.
+- A **commit is an instant**: a time at which a row of any versioned table in
+  the connection's database began, or stopped, being current. Its hash and
+  its date are both that instant as the server prints it, and its message is
+  the names of the tables that changed then. The author and e-mail are
+  empty. The screen shows such a hash whole and leaves out what is empty.
+- A **diff** between two instants reads only the versions current at exactly
+  one of them, and pairs them by primary key into added, modified and
+  removed rows. A table without a primary key cannot pair, so a change shows
+  as a removal and an addition.
+- **Row history** is the row's versions newest first; **blame** is when each
+  current row became current, and needs a primary key as it does for Dolt.
+- Period columns are read from `information_schema.PERIODS` (MariaDB 11.4+);
+  on an older server, or for a table with implicit periods, they are
+  `row_start` and `row_end`. They are left out of the columns shown.
+- An instant passed back from the screen is checked against the shape the
+  server prints before it reaches SQL, so a Dolt hash or a typo is an error,
+  not an empty diff. Every read runs in the adapter's read-only transaction.
+
+**Consequences.** MariaDB history appears in the same Commits tab with no
+new screen. The commit log reads every version of up to 64 versioned tables,
+which on a table with a long history is a full read of it; the read-only
+transaction's statement timeout bounds it. Transaction-precise tables
+(`BIGINT UNSIGNED` periods) are not read as times and are not supported yet.
+Two statements of one transaction appear as two changes, because that is
+how MariaDB records them.
+
+## ADR-0190 — A named profile keeps its secrets in its own keychain item (2026-12-23)
+
+**Status.** Accepted. Amends ADR-0179.
+
+**Context.** ADR-0097 made `DBBOARD_CONFIG_DIR` move every file dbboard owns,
+so a second profile (the demo profile of ADR-0098, a throwaway for a bug
+report) can never hold one file of the real one. Secrets were left where
+they were, on the grounds that they are keyed by connection id. ADR-0179
+then put every secret on macOS into one keychain item, `dbboard.all-secrets`,
+and that reasoning stopped holding: every profile read and rewrote the same
+item, and a secret missing from it was looked up again under its own name,
+the way versions before ADR-0179 stored it. A demo profile saving one
+connection rewrote the item holding every real password, and its first
+launch asked the keychain for the real profile's secrets.
+
+**Decision.** On macOS, when `DBBOARD_CONFIG_DIR` is set to a non-blank
+value, secrets go in `dbboard.all-secrets.profile-<hash>`, where the hash is
+64-bit FNV-1a of the directory as given (stable across releases and
+platforms, and the same for the app and `dbboard-mcp`). Such a profile never
+falls back to per-secret items, and never deletes one: those belong to the
+default profile, the only one that can have secrets from before ADR-0179.
+Both map items are refused as single secrets. The default profile is
+unchanged.
+
+**Consequences.** A demo profile can hold connections with secrets without
+asking the keychain about real ones. Moving a profile to another directory
+moves it to another item, and its secrets have to be entered again; the hash
+is pinned by a test so a release cannot orphan them. Windows and Linux are
+unaffected: they keep one entry per secret, keyed by connection id.

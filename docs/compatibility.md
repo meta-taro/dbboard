@@ -130,7 +130,7 @@ is `"mysql"` for every server below.
 | Server | Tier 1 | Tier 2 | Notes |
 |---|---|---|---|
 | MySQL | `8.x` | `5.7.8`–`5.7.x` | Live test gated on `DBBOARD_MYSQL_URL`. Read-only queries run inside `SET TRANSACTION READ ONLY`, with the statement timeout spelled `max_execution_time` (milliseconds). 8.x serves `information_schema` from the data dictionary, which declares `TABLE_NAME` as VARBINARY and `DATA_TYPE` as BLOB — introspection decodes those as bytes (fixed in 0.5.1). |
-| MariaDB | — | `10.1`+, `11.x` | Same wire protocol and same adapter; the statement timeout is spelled `max_statement_time` (seconds) and the adapter probes for the spelling once per connection, because asking a server for the variable it does not have is a hard error. No automated test pins a MariaDB version. |
+| MariaDB | — | `10.1`+, `11.x` | Same wire protocol and same adapter; the statement timeout is spelled `max_statement_time` (seconds) and the adapter probes for the spelling once per connection, because asking a server for the variable it does not have is a hard error. System-versioned tables fill the Commits tab (ADR-0189); `tests/mariadb_history.rs` runs that against a live server when `DBBOARD_MARIADB_URL` is set, and was last run against `11.4.14`. |
 | PlanetScale | — | current service | MySQL-wire; untested here. |
 
 MySQL `5.6` and older have neither timeout variable. They are best

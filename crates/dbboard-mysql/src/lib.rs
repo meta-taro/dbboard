@@ -38,6 +38,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::Arc;
 
 mod dolt;
+mod sysver;
 
 /// Small pool: a desktop client issues one statement at a time, so a handful
 /// of connections is plenty and keeps server-side resource use modest.
@@ -146,9 +147,10 @@ pub struct MySqlAdapter {
     /// Cached [`TimeoutStyle`] for this server, shared with the free `async fn`
     /// that runs the read-only transaction.
     timeout_style: Arc<AtomicU8>,
-    /// Present when the server answered `dolt_version()` at connect time
-    /// (ADR-0165). Asked once per connection; any failure means plain `MySQL`.
-    history: Option<dolt::DoltHistory>,
+    /// Present when the server keeps history: Dolt, which answers
+    /// `dolt_version()` (ADR-0165), or MariaDB with system-versioned tables
+    /// (ADR-0189). Asked once per connection; any failure means none.
+    history: Option<Box<dyn HistoryReader>>,
 }
 
 impl MySqlAdapter {
@@ -182,16 +184,43 @@ impl MySqlAdapter {
             .await
             .map_err(|e| classify_error(&e))?;
         let timeout_style = Arc::new(AtomicU8::new(TimeoutStyle::Unprobed.as_u8()));
-        let history = is_dolt(&pool).await.then(|| dolt::DoltHistory {
-            pool: pool.clone(),
-            timeout_style: Arc::clone(&timeout_style),
-        });
+        let history = detect_history(&pool, &timeout_style).await;
         Ok(Self {
             pool,
             timeout_style,
             history,
         })
     }
+}
+
+/// The history this server keeps, if any. Dolt is asked first: it speaks
+/// the same `information_schema`, and its history is the richer one.
+async fn detect_history(
+    pool: &MySqlPool,
+    timeout_style: &Arc<AtomicU8>,
+) -> Option<Box<dyn HistoryReader>> {
+    if is_dolt(pool).await {
+        return Some(Box::new(dolt::DoltHistory {
+            pool: pool.clone(),
+            timeout_style: Arc::clone(timeout_style),
+        }));
+    }
+    has_versioned_tables(pool).await.then(|| {
+        Box::new(sysver::SystemVersionedHistory {
+            pool: pool.clone(),
+            timeout_style: Arc::clone(timeout_style),
+        }) as Box<dyn HistoryReader>
+    })
+}
+
+/// Whether the login can see a system-versioned table. A failure of any
+/// kind means no, as for [`is_dolt`]. Tables made versioned after the
+/// connection opened are found on the next connect.
+async fn has_versioned_tables(pool: &MySqlPool) -> bool {
+    matches!(
+        sqlx::query(sysver::DETECT_SQL).fetch_optional(pool).await,
+        Ok(Some(_))
+    )
 }
 
 /// Whether the server is Dolt. Detection is by asking, never by the
@@ -232,7 +261,7 @@ impl DatabaseAdapter for MySqlAdapter {
     }
 
     fn history(&self) -> Option<&dyn HistoryReader> {
-        self.history.as_ref().map(|h| h as &dyn HistoryReader)
+        self.history.as_deref()
     }
 
     async fn ping(&self) -> DbResult<()> {

@@ -7,7 +7,41 @@ public API is the HTTP contract in
 [`docs/api-contract.md`](docs/api-contract.md) (see
 [ADR-0011](docs/decisions.md)).
 
-## [Unreleased]
+## [Unreleased] — History of MariaDB system-versioned tables
+
+### Added
+
+- **A MariaDB connection with system-versioned tables gets the Commits
+  tab** (ADR-0189). The adapter asks once at connect time whether the login
+  can see a table created `WITH SYSTEM VERSIONING`, and when it can, reads
+  that history through the same read-only views Dolt fills. MariaDB keeps
+  versions, not commits, so each change is an instant: the log lists the
+  times at which a row of a versioned table began or stopped being current,
+  each with the tables that changed then, and a diff between two instants
+  pairs the rows by primary key. A row's history and *Last changed by* work
+  as they do for Dolt. A plain table on the same server shows the
+  "keeps only its latest value" note. Explicit period columns are found
+  through `information_schema.PERIODS` on MariaDB 11.4 and later; older
+  servers are read with the implicit `row_start` / `row_end` names.
+- **An agent can choose an option in a select box** with the `screen`
+  tool's `type` action, by the option's name (`type` into "Kind" with
+  `MySQL`). A select box opens a menu the operating system draws, which the
+  agent's cursor cannot reach, so until now an agent could not fill in the
+  add-connection form past its first two fields.
+- An instant is shown whole in the Commits tab instead of being cut to
+  seven characters, and an author or date the database does not record is
+  left out of the line under each change.
+
+### Fixed
+
+- **A second profile no longer touches the first one's keychain item on
+  macOS** (ADR-0190). Since v0.27.0 every secret lives in one keychain item,
+  and a profile chosen with `DBBOARD_CONFIG_DIR` used that same item: saving
+  a demo connection rewrote the item holding every real password, and
+  looking up a secret the demo did not have fell back to the real
+  profile's per-secret items, each with a keychain prompt. A named profile
+  now keeps its secrets in an item of its own, derived from its directory,
+  and does not look at, change or remove the default profile's.
 
 ## [0.33.0] — 2026-12-22 — Every database a login can read, on MongoDB and D1 too
 

@@ -101,6 +101,13 @@ grid. For a join or a grouped query it also offers, for each table behind the
 result, a statement that reads that table's rows one for one; picking it puts
 the statement in the editor and runs it, and those rows take edits.
 
+**See what changed.** A database that keeps its own history gets a
+*Commits* tab: Dolt, and MariaDB with system-versioned tables. Pick a
+change to see the rows it added, modified or removed, each changed cell
+beside its old value, or open one row to see every value it has had. A
+MariaDB table has no commits, so each change is named by the time it was
+made and by the tables it touched. The tab only reads.
+
 **From the keyboard, at any size.** Tab into the result grid and the arrow
 keys move a cell cursor; Enter edits, Space selects the row, and each column
 header is a button that sorts. Ctrl/Cmd with `+` and `−` zooms the window.

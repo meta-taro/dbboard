@@ -24,7 +24,7 @@ below is left as it was written.
 | Dolt: read-only history | Done | v0.21.0, Commits tab |
 | Dolt: its own entry in the connection list | Left | |
 | Dolt: commit, branch checkout, merge | Left | Each needs its permission design first (ADR-0087) |
-| MariaDB system-versioned tables | Left | Next to start |
+| MariaDB system-versioned tables | In progress | Live test against MariaDB 11.4 passes; the Commits tab is to be seen on screen |
 | XTDB: is the pg-wire adapter enough? | Left | A check before anything is built |
 | TerminusDB | Left | New adapter |
 | Datomic | Left | New adapter, read-only |
@@ -54,6 +54,7 @@ slot — it never holds a release, and slots are not renumbered when it moves.
 
 | Version | Headline | What it carries |
 |---|---|---|
+| **v0.34** | History of MariaDB system-versioned tables | The Commits tab on a MariaDB connection whose login can see a table created `WITH SYSTEM VERSIONING` ([ADR-0189](decisions.md)): the log of instants at which rows changed, a diff between two of them, one row's past values and when each current row became current. |
 | **v1.0** | The HTTP contract freezes | Not a feature release. `docs/api-contract.md` becomes the public API for SemVer ([ADR-0011](decisions.md)): #161 settled — it did not reproduce on 0.17.0 in the environment the report names (issue 0021 gate 1), which is not the same as fixed and is recorded as such; the contract mirrored to `dbboard-web`; sheets 001–003 executed by a person. |
 
 New adapters (DuckDB, SQL Server, Redis/Valkey, ClickHouse,

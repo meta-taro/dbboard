@@ -38,7 +38,7 @@
        CSP's script-src does not apply to them. The FAQPage repeats the
        visible FAQ below word for word; page.test.mjs holds them equal. -->
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "dbboard", "applicationCategory": "DeveloperApplication", "operatingSystem": "Windows 10+, macOS 13+", "url": "https://meta-taro.github.io/dbboard/ja/", "downloadUrl": "https://github.com/meta-taro/dbboard/releases/latest", "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "JPY"}, "codeRepository": "https://github.com/meta-taro/dbboard", "image": "https://meta-taro.github.io/dbboard/screenshots/query-light.png", "inLanguage": "ja"}</script>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "ja", "mainEntity": [{"@type": "Question", "name": "dbboard とは何ですか？", "acceptedAnswer": {"@type": "Answer", "text": "dbboard は、Windows と macOS で動く無料・オープンソースのデスクトップ用データベースクライアントです。PostgreSQL、MySQL/MariaDB、Neon・Supabase・Turso・Cloudflare D1・Aurora DSQL といったサーバーレスのデータベース、文書データベースの Cloud Firestore と MongoDB、Redis 互換のストアを、1 つの窓で読み書きできます。AI エージェントが同じデータベースを読むための MCP サーバ dbboard-mcp も付いています。"}}, {"@type": "Question", "name": "どのデータベースにつながりますか？", "acceptedAnswer": {"@type": "Answer", "text": "Turso/libSQL、Turso Cloud、Cloudflare D1、PostgreSQL、CockroachDB、Neon、Supabase、AWS Aurora DSQL、MySQL/MariaDB、Cloud Firestore、MongoDB、それに Redis・Valkey・Amazon MemoryDB・Amazon ElastiCache・Upstash です。Dolt には MySQL としてつながり、コミットの履歴もたどれます。文書データベースと Redis 互換のストアは読み取り専用です。"}}, {"@type": "Question", "name": "無料ですか？アカウントは要りますか？", "acceptedAnswer": {"@type": "Answer", "text": "無料で、MIT ライセンスです。アカウントもありません。dbboard は手元で動かすだけのもので、裏にサービスはありません。接続の設定は手元のファイルに、パスワードは OS のキーチェーンに入ります。"}}, {"@type": "Question", "name": "AI エージェントからデータベースを使えますか？", "acceptedAnswer": {"@type": "Answer", "text": "使えます。Claude Code などのエージェント向けの MCP サーバ dbboard-mcp を通します。接続ごとに書き込みを許可しない限り読むだけで、許可しても権限の付与・TRUNCATE・DROP は断ります。保存した秘密情報を返すことはありません。"}}, {"@type": "Question", "name": "開くと Windows や macOS が警告を出すのはなぜですか？", "acceptedAnswer": {"@type": "Answer", "text": "コード署名をしていないためで、そう決めています。署名証明書は毎年払い続ける買い物で、この製品はそれをしません。警告は毎回出るのが正常です。落としたファイルを公開しているチェックサムと照らしてから、通してください。"}}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "ja", "mainEntity": [{"@type": "Question", "name": "dbboard とは何ですか？", "acceptedAnswer": {"@type": "Answer", "text": "dbboard は、Windows と macOS で動く無料・オープンソースのデスクトップ用データベースクライアントです。PostgreSQL、MySQL/MariaDB、Neon・Supabase・Turso・Cloudflare D1・Aurora DSQL といったサーバーレスのデータベース、文書データベースの Cloud Firestore と MongoDB、Redis 互換のストアを、1 つの窓で読み書きできます。AI エージェントが同じデータベースを読むための MCP サーバ dbboard-mcp も付いています。"}}, {"@type": "Question", "name": "どのデータベースにつながりますか？", "acceptedAnswer": {"@type": "Answer", "text": "Turso/libSQL、Turso Cloud、Cloudflare D1、PostgreSQL、CockroachDB、Neon、Supabase、AWS Aurora DSQL、MySQL/MariaDB、Cloud Firestore、MongoDB、それに Redis・Valkey・Amazon MemoryDB・Amazon ElastiCache・Upstash です。Dolt には MySQL としてつながり、コミットの履歴もたどれます。MariaDB の system-versioned テーブルの履歴もたどれます。文書データベースと Redis 互換のストアは読み取り専用です。"}}, {"@type": "Question", "name": "無料ですか？アカウントは要りますか？", "acceptedAnswer": {"@type": "Answer", "text": "無料で、MIT ライセンスです。アカウントもありません。dbboard は手元で動かすだけのもので、裏にサービスはありません。接続の設定は手元のファイルに、パスワードは OS のキーチェーンに入ります。"}}, {"@type": "Question", "name": "AI エージェントからデータベースを使えますか？", "acceptedAnswer": {"@type": "Answer", "text": "使えます。Claude Code などのエージェント向けの MCP サーバ dbboard-mcp を通します。接続ごとに書き込みを許可しない限り読むだけで、許可しても権限の付与・TRUNCATE・DROP は断ります。保存した秘密情報を返すことはありません。"}}, {"@type": "Question", "name": "開くと Windows や macOS が警告を出すのはなぜですか？", "acceptedAnswer": {"@type": "Answer", "text": "コード署名をしていないためで、そう決めています。署名証明書は毎年払い続ける買い物で、この製品はそれをしません。警告は毎回出るのが正常です。落としたファイルを公開しているチェックサムと照らしてから、通してください。"}}]}</script>
   <link rel="icon" href="../dbboard-logo-256.png">
   <style>
     :root {
@@ -450,13 +450,13 @@ claude mcp add dbboard --scope user -- "$HOME/.local/bin/dbboard-mcp"</pre>
       Redis 互換のストアを 1 つの窓で。エージェント向けの読み取り専用 MCP サーバ、
       2 つのデータベースの突き合わせ、名前を付けて残すクエリ、キーでたどるページ送り、
       SSH の踏み台越しの接続、Dolt と Umbrachyx のコミット履歴、Redis 互換のストアの
-      キーブラウザ、キーボードだけで使える窓。
+      キーブラウザ、キーボードだけで使える窓、1 つのログインで読めるデータベースを
+      すべて 1 本の木に（MongoDB と Cloudflare D1 も）。
     </p>
     <h3>いま</h3>
     <p>
-      1 つのログインで読めるデータベースを、すべて 1 本の木に。MySQL と PostgreSQL は
-      すでにそうなっていて、MongoDB と Cloudflare D1 も同じになりました（接続を足すときに
-      データベースを空欄にします）。
+      MariaDB の system-versioned テーブルの履歴を、Dolt と同じ Commits タブで。
+      変更をいつ起きたかで並べ、変わった行と、1 行がこれまでに持った値を見せます。
     </p>
     <h3>次</h3>
     <p>
@@ -482,7 +482,7 @@ claude mcp add dbboard --scope user -- "$HOME/.local/bin/dbboard-mcp"</pre>
     <h3>dbboard とは何ですか？</h3>
     <p>dbboard は、Windows と macOS で動く無料・オープンソースのデスクトップ用データベースクライアントです。PostgreSQL、MySQL/MariaDB、Neon・Supabase・Turso・Cloudflare D1・Aurora DSQL といったサーバーレスのデータベース、文書データベースの Cloud Firestore と MongoDB、Redis 互換のストアを、1 つの窓で読み書きできます。AI エージェントが同じデータベースを読むための MCP サーバ dbboard-mcp も付いています。</p>
     <h3>どのデータベースにつながりますか？</h3>
-    <p>Turso/libSQL、Turso Cloud、Cloudflare D1、PostgreSQL、CockroachDB、Neon、Supabase、AWS Aurora DSQL、MySQL/MariaDB、Cloud Firestore、MongoDB、それに Redis・Valkey・Amazon MemoryDB・Amazon ElastiCache・Upstash です。Dolt には MySQL としてつながり、コミットの履歴もたどれます。文書データベースと Redis 互換のストアは読み取り専用です。</p>
+    <p>Turso/libSQL、Turso Cloud、Cloudflare D1、PostgreSQL、CockroachDB、Neon、Supabase、AWS Aurora DSQL、MySQL/MariaDB、Cloud Firestore、MongoDB、それに Redis・Valkey・Amazon MemoryDB・Amazon ElastiCache・Upstash です。Dolt には MySQL としてつながり、コミットの履歴もたどれます。MariaDB の system-versioned テーブルの履歴もたどれます。文書データベースと Redis 互換のストアは読み取り専用です。</p>
     <h3>無料ですか？アカウントは要りますか？</h3>
     <p>無料で、MIT ライセンスです。アカウントもありません。dbboard は手元で動かすだけのもので、裏にサービスはありません。接続の設定は手元のファイルに、パスワードは OS のキーチェーンに入ります。</p>
     <h3>AI エージェントからデータベースを使えますか？</h3>

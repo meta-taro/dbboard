@@ -24,6 +24,7 @@
     keepsNoHistory,
     keyFor,
     parentOf,
+    commitDetails,
     shortHash,
     type BlameRow,
     type CommitDiff,
@@ -179,7 +180,7 @@
               onclick={() => (selectedHash = c.hash)}
             >
               <span class="message">{c.message}</span>
-              <span class="meta"><span class="mono hash">{shortHash(c.hash)}</span> · {c.author} · {c.date}</span>
+              <span class="meta"><span class="mono hash">{shortHash(c.hash)}</span>{#each commitDetails(c) as part}{' · '}{part}{/each}</span>
             </button>
           </li>
         {:else}
