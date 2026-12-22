@@ -248,7 +248,8 @@ pub struct ScreenParams {
     /// coordinate. Needed by point, click and type.
     #[serde(default)]
     pub target: Option<String>,
-    /// For type: the text to put in the field.
+    /// For type: the text to put in the field, or the name of the option
+    /// to choose in a select box.
     #[serde(default)]
     pub value: Option<String>,
     /// For go: the tab, as #query, #structure, #compare, #versioned or #review.
@@ -833,7 +834,7 @@ A dbboard window that is already open shows the old order until it is refreshed.
 
     #[tool(
         description = "Work the dbboard window with your own cursor, which the person can see (ADR-0177). It never moves their mouse or types on their keyboard; they can keep working while you do this. \
-        \n\naction is one of: point (move to target and outline it), click (point, then press it), type (point at a field, then put value in it), go (switch to a tab: #query, #structure, #compare, #versioned, #review), say (show message only). \
+        \n\naction is one of: point (move to target and outline it), click (point, then press it), type (point at a field, then put value in it; in a select box, choose the option value names), go (switch to a tab: #query, #structure, #compare, #versioned, #review), say (show message only). \
         \n\ntarget is the words on screen — a button's label, a tab's name, a field's label or placeholder — never a coordinate. If nothing on screen matches, nothing is pressed and you are told it was not found; capture_window shows what is there. Add message to explain to the person what you are doing. \
         \n\nButtons that are a person's act — approve, reject, save, delete — refuse click. Point at them and ask the person instead. \
         \n\nIt fails when dbboard is not running, and you cannot fix that by retrying — ask a human to open it."
