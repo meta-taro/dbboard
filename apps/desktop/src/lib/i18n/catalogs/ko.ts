@@ -296,6 +296,7 @@ const ko: Partial<Record<MessageKey, string>> = {
   "conn-field-service-account": "서비스 계정 JSON",
   "conn-field-service-account-hint": "서비스 계정 키 파일의 전체 내용을 붙여 넣으세요. connections.toml이 아닌 OS 키체인에 저장됩니다.",
   "conn-firestore-database-hint": "프로젝트의 (default) 데이터베이스를 사용하려면 비워 두세요.",
+  "conn-d1-database-hint": "비워 두면 계정의 모든 데이터베이스를 보여 줍니다. API 토큰에 계정의 D1 데이터베이스를 읽을 권한이 있어야 합니다.",
   "conn-field-uri": "연결 URI",
   "conn-field-uri-hint": "비밀번호를 포함한 전체 URI — mongodb://… 또는 mongodb+srv://…. connections.toml이 아닌 OS 키체인에 저장됩니다.",
   "conn-field-database": "데이터베이스",

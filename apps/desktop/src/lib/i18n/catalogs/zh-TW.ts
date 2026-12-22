@@ -296,6 +296,7 @@ const zh_TW: Partial<Record<MessageKey, string>> = {
   "conn-field-service-account": "服務帳戶 JSON",
   "conn-field-service-account-hint": "貼上服務帳戶金鑰檔案的完整內容。它會儲存在作業系統的認證管理員中，絕不會寫入 connections.toml。",
   "conn-firestore-database-hint": "留白則使用專案的 (default) 資料庫。",
+  "conn-d1-database-hint": "留白即顯示帳戶中的所有資料庫。API 權杖必須有讀取該帳戶 D1 資料庫的權限。",
   "conn-field-uri": "連線 URI",
   "conn-field-uri-hint": "包含密碼的完整 URI — mongodb://… 或 mongodb+srv://…。它會儲存在作業系統的認證管理員中，絕不會寫入 connections.toml。",
   "conn-field-database": "資料庫",

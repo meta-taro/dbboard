@@ -296,6 +296,7 @@ const it: Partial<Record<MessageKey, string>> = {
   "conn-field-service-account": "JSON dell'account di servizio",
   "conn-field-service-account-hint": "Incolla l'intero contenuto del file della chiave dell'account di servizio. Viene memorizzato nel portachiavi del sistema operativo, mai in connections.toml.",
   "conn-firestore-database-hint": "Lascia vuoto per il database (default) del progetto.",
+  "conn-d1-database-hint": "Lascia vuoto per vedere tutti i database dell'account. Il token API deve poter leggere i database D1 dell'account.",
   "conn-field-uri": "URI di connessione",
   "conn-field-uri-hint": "L'URI completo, password inclusa: mongodb://… o mongodb+srv://…. Viene memorizzato nel portachiavi del sistema operativo, mai in connections.toml.",
   "conn-field-database": "Database",

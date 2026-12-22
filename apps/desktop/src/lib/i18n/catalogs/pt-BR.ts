@@ -296,6 +296,7 @@ const pt_BR: Partial<Record<MessageKey, string>> = {
   "conn-field-service-account": "JSON da conta de serviço",
   "conn-field-service-account-hint": "Cole todo o conteúdo do arquivo de chave da conta de serviço. Ele é armazenado nas credenciais do sistema operacional, nunca em connections.toml.",
   "conn-firestore-database-hint": "Deixe em branco para usar o banco de dados (default) do projeto.",
+  "conn-d1-database-hint": "Deixe em branco para ver todos os bancos de dados da conta. O token da API precisa poder ler os bancos D1 da conta.",
   "conn-field-uri": "URI de conexão",
   "conn-field-uri-hint": "O URI inteiro, incluindo a senha: mongodb://… ou mongodb+srv://…. Ele é armazenado nas credenciais do sistema operacional, nunca em connections.toml.",
   "conn-field-database": "Banco de dados",

@@ -296,6 +296,7 @@ const de: Partial<Record<MessageKey, string>> = {
   "conn-field-service-account": "Dienstkonto-JSON",
   "conn-field-service-account-hint": "Fügen Sie den gesamten Inhalt der Dienstkonto-Schlüsseldatei ein. Er wird im Schlüsselspeicher des Betriebssystems abgelegt, niemals in connections.toml.",
   "conn-firestore-database-hint": "Leer lassen für die (default)-Datenbank des Projekts.",
+  "conn-d1-database-hint": "Leer lassen, um alle Datenbanken des Kontos zu sehen. Das API-Token muss die D1-Datenbanken des Kontos lesen dürfen.",
   "conn-field-uri": "Verbindungs-URI",
   "conn-field-uri-hint": "Die vollständige URI einschließlich Passwort – mongodb://… oder mongodb+srv://…. Sie wird im Schlüsselspeicher des Betriebssystems abgelegt, niemals in connections.toml.",
   "conn-field-database": "Datenbank",

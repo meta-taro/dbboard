@@ -460,6 +460,7 @@ fn resolve_from_env_only(env: &EnvSnapshot) -> BackendConfig {
             database_id,
             api_token,
             base_url: env.d1_base_url.clone(),
+            database_name: None,
         });
     }
     if let Some(firestore) = firestore_from_env(env) {
@@ -669,6 +670,7 @@ fn entry_to_backend(
                 database_id: database_id.clone(),
                 api_token,
                 base_url: base_url.clone(),
+                database_name: None,
             }))
         }
         ConnectionKind::Postgres { keyring_url_ref } => Ok(BackendConfig::Postgres {
@@ -1944,6 +1946,7 @@ fingerprint = "SHA256:abc"
             database_id: "db".to_string(),
             api_token: "should-never-appear".to_string(),
             base_url: None,
+            database_name: None,
         });
         let rendered = format!("{d1:?}");
         assert!(!rendered.contains("should-never-appear"), "{rendered}");

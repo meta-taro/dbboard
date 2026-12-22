@@ -38,9 +38,9 @@ refused. Passwords never reach the agent.
 → [MCP server](#mcp-server)
 
 **One login can see a dozen databases.** Leave the database name blank when
-you add a Postgres, MySQL or MongoDB connection, and the sidebar lists every
-database that account can open, with its schemas, tables or collections
-beneath. Click a table and
+you add a Postgres, MySQL or MongoDB connection (or the database id of a
+Cloudflare D1 one), and the sidebar lists every database that account can
+open, with its schemas, tables or collections beneath. Click a table and
 the editor runs in that database; the label next to *Run* says which.
 
 **Someone needs one value fixed, without writing an `UPDATE`.** Open the

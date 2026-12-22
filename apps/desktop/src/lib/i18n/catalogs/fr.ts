@@ -296,6 +296,7 @@ const fr: Partial<Record<MessageKey, string>> = {
   "conn-field-service-account": "JSON du compte de service",
   "conn-field-service-account-hint": "Collez tout le contenu du fichier de clé du compte de service. Il est stocké dans le trousseau du système, jamais dans connections.toml.",
   "conn-firestore-database-hint": "Laissez vide pour la base de données (default) du projet.",
+  "conn-d1-database-hint": "Laissez vide pour voir toutes les bases de données du compte. Le jeton d'API doit pouvoir lire les bases D1 du compte.",
   "conn-field-uri": "URI de connexion",
   "conn-field-uri-hint": "L'URI complète, mot de passe compris : mongodb://… ou mongodb+srv://…. Elle est stockée dans le trousseau du système, jamais dans connections.toml.",
   "conn-field-database": "Base de données",

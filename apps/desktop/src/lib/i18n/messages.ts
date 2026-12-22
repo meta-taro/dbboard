@@ -336,6 +336,8 @@ export const en = {
   "conn-field-service-account-hint":
     "Paste the whole contents of the service-account key file. It is stored in the OS keychain, never in connections.toml.",
   "conn-firestore-database-hint": "Leave blank for the project's (default) database.",
+  "conn-d1-database-hint":
+    "Leave blank to see every database in the account. The API token must be allowed to read the account's D1 databases.",
   "conn-field-uri": "Connection URI",
   "conn-field-uri-hint":
     "The whole URI, including the password — mongodb://… or mongodb+srv://…. It is stored in the OS keychain, never in connections.toml.",
@@ -954,6 +956,8 @@ const ja: Partial<Record<MessageKey, string>> = {
   "conn-field-service-account-hint":
     "サービスアカウントキーのファイル内容をそのまま貼り付けてください。OS のキーチェーンに保存され、connections.toml には書き込まれません。",
   "conn-firestore-database-hint": "空欄のままにするとプロジェクトの (default) データベースを使います。",
+  "conn-d1-database-hint":
+    "空欄にすると、アカウントのデータベースをすべて表示します。API トークンに、アカウントの D1 データベースを読む権限が要ります。",
   "conn-field-uri": "接続 URI",
   "conn-field-uri-hint":
     "パスワードを含む URI 全体を入力してください（mongodb://… または mongodb+srv://…）。OS のキーチェーンに保存され、connections.toml には書き込まれません。",

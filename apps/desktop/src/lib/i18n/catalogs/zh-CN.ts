@@ -296,6 +296,7 @@ const zh_CN: Partial<Record<MessageKey, string>> = {
   "conn-field-service-account": "服务账号 JSON",
   "conn-field-service-account-hint": "粘贴服务账号密钥文件的全部内容。它保存在操作系统的凭据管理器中，绝不会写入 connections.toml。",
   "conn-firestore-database-hint": "留空则使用项目的 (default) 数据库。",
+  "conn-d1-database-hint": "留空即显示账户中的所有数据库。API 令牌必须有读取该账户 D1 数据库的权限。",
   "conn-field-uri": "连接 URI",
   "conn-field-uri-hint": "包含密码的完整 URI — mongodb://… 或 mongodb+srv://…。它保存在操作系统的凭据管理器中，绝不会写入 connections.toml。",
   "conn-field-database": "数据库",

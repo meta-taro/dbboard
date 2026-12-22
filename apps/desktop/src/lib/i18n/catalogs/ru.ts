@@ -296,6 +296,7 @@ const ru: Partial<Record<MessageKey, string>> = {
   "conn-field-service-account": "JSON сервисного аккаунта",
   "conn-field-service-account-hint": "Вставьте всё содержимое файла ключа сервисного аккаунта. Он хранится в хранилище учётных данных ОС, а не в connections.toml.",
   "conn-firestore-database-hint": "Оставьте пустым, чтобы использовать базу данных проекта (default).",
+  "conn-d1-database-hint": "Оставьте пустым, чтобы видеть все базы данных аккаунта. API-токен должен иметь право читать базы D1 этого аккаунта.",
   "conn-field-uri": "URI подключения",
   "conn-field-uri-hint": "Полный URI, включая пароль: mongodb://… или mongodb+srv://…. Он хранится в хранилище учётных данных ОС, а не в connections.toml.",
   "conn-field-database": "База данных",

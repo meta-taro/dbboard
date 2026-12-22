@@ -15860,3 +15860,40 @@ that is seen on the next reconnect.
 
 **Relates to.** ADR-0095 (the MongoDB adapter), ADR-0162 (every database a
 connection can see), `docs/every-database.md`.
+
+## ADR-0188 — A D1 connection without a database id lists the account's databases (2026-12-22)
+
+**Context.** The last engine of `docs/every-database.md` step 3. A D1
+connection names an account and a database id, and the API token that
+reaches it may be one that reads every D1 database in the account. Cloudflare
+lists them at `GET /accounts/{account}/d1/database`. The form required the id,
+so a person with ten databases saved ten connections.
+
+**Decision.**
+
+- **A blank id means the account.** `list_databases` walks the list endpoint
+  (100 per page, at most 50 pages, stopping on an empty page or at
+  `total_count`) and returns the names, sorted. `ping` on such a connection
+  reads one page, which proves the token and the account without a database
+  to `SELECT 1` in.
+- **The tree names databases, and the adapter finds the id.** The tree and
+  `Target` carry a name, which is what a person reads; the `/raw` endpoint
+  wants an id. Scoping therefore sets a new `D1Config::database_name` and
+  clears the id, and the adapter looks the name up in the same list the first
+  time a statement needs it, then keeps the endpoint. Putting ids in the tree
+  would have shown 36-character UUIDs where names belong.
+- **Several databases and none chosen: nothing runs; exactly one: that one.**
+  The same two rules as MongoDB (ADR-0187), for the same reasons.
+- **A token limited to one database is not worked around.** Cloudflare
+  refuses it the list, and that refusal is what the sidebar shows. The form's
+  hint says what the token needs.
+
+**Consequences.** Verified against the documented shape of the list reply
+only: the parsing, paging and lookup are unit-tested, and there is no live
+account in CI or on the maintainer's machine for the list endpoint. The
+existing live round-trip test (`crates/dbboard-d1/tests/rest_roundtrip.rs`)
+covers a saved id, which is unchanged. A database renamed while a connection
+is open keeps working until the adapter is rebuilt, because the id was
+resolved once.
+
+**Relates to.** ADR-0162, ADR-0187, `docs/every-database.md`.

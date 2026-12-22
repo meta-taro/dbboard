@@ -555,6 +555,9 @@ function optionalFields(kind: ConnectionKind): readonly FormField[] {
   // MongoDB's `database` is optional for a different reason than Firestore's:
   // not a default to fall back on, but that the URI's own path may name it.
   if (kind === 'mongodb') return ['base_url', 'database'] as const;
+  // A blank D1 id means the account: every database the token can read
+  // (ADR-0188).
+  if (kind === 'd1') return ['base_url', 'database_id'] as const;
   return ['base_url'] as const;
 }
 

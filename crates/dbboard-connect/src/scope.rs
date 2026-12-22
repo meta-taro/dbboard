@@ -18,7 +18,7 @@ use crate::BackendConfig;
 /// # Errors
 ///
 /// [`DbError::Capability`] for engines that hold one database per connection
-/// (libSQL, D1, Aurora DSQL, Firestore), and
+/// (libSQL, Aurora DSQL, Firestore), and
 /// [`DbError::Connection`] when the stored URL cannot be parsed.
 pub fn scoped_to_database(config: BackendConfig, database: &str) -> DbResult<BackendConfig> {
     // Blank cannot mean "the default": a caller that asks for a database and
@@ -49,6 +49,12 @@ pub fn scoped_to_database(config: BackendConfig, database: &str) -> DbResult<Bac
             mongo.database = Some(database.to_owned());
             BackendConfig::MongoDb(mongo)
         }
+        // The tree lists D1 databases by name; the adapter looks the id up.
+        BackendConfig::D1(mut d1) => {
+            d1.database_id = String::new();
+            d1.database_name = Some(database.to_owned());
+            BackendConfig::D1(d1)
+        }
         _ => {
             return Err(DbError::Capability(
                 "this connection holds a single database".into(),
@@ -70,6 +76,14 @@ pub fn configured_database(config: &BackendConfig) -> Option<String> {
             .clone()
             .filter(|db| !db.trim().is_empty())
             .or_else(|| mongo_uri_database(&mongo.uri));
+    }
+    if let BackendConfig::D1(d1) = config {
+        let id = d1.database_id.trim();
+        return if id.is_empty() {
+            d1.database_name.clone()
+        } else {
+            Some(id.to_owned())
+        };
     }
     let (BackendConfig::Postgres { url, .. }
     | BackendConfig::Neon { url, .. }
@@ -147,6 +161,7 @@ mod tests {
     use super::{configured_database, scoped_to_database, with_listing_default};
     use crate::BackendConfig;
     use dbboard_core::DbError;
+    use dbboard_d1::D1Config;
     use dbboard_mongodb::MongoConfig;
 
     fn url_of(config: &BackendConfig) -> &str {
@@ -298,6 +313,42 @@ mod tests {
         ] {
             assert_eq!(configured_database(&mongo(none, None)), None, "{none}");
         }
+    }
+
+    fn d1(database_id: &str, database_name: Option<&str>) -> BackendConfig {
+        BackendConfig::D1(D1Config {
+            account_id: "acc".into(),
+            database_id: database_id.into(),
+            api_token: "token".into(),
+            base_url: None,
+            database_name: database_name.map(str::to_owned),
+        })
+    }
+
+    /// D1 is scoped by name: the tree lists names, and the adapter finds the
+    /// id from the account's list (ADR-0188).
+    #[test]
+    fn d1_is_scoped_by_name_and_drops_any_saved_id() {
+        let BackendConfig::D1(scoped) = scoped_to_database(d1("", None), "shop").expect("scoped")
+        else {
+            panic!("still D1")
+        };
+        assert_eq!(scoped.database_name.as_deref(), Some("shop"));
+        assert_eq!(scoped.database_id, "");
+        assert_eq!(scoped.api_token, "token");
+    }
+
+    #[test]
+    fn d1_reports_a_saved_id_and_otherwise_none() {
+        assert_eq!(
+            configured_database(&d1("0d5f-a1", None)).as_deref(),
+            Some("0d5f-a1")
+        );
+        assert_eq!(configured_database(&d1(" ", None)), None);
+        assert_eq!(
+            configured_database(&d1("", Some("shop"))).as_deref(),
+            Some("shop")
+        );
     }
 
     /// A Postgres server falls back to a database named after the user when

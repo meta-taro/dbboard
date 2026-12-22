@@ -21,6 +21,10 @@ use dbboard_core::{
 };
 use serde::Deserialize;
 use serde_json::Value as JsonValue;
+use tokio::sync::OnceCell;
+
+mod databases;
+use databases::{AccountDatabase, ListPage};
 
 const DEFAULT_BASE_URL: &str = "https://api.cloudflare.com/client/v4";
 
@@ -48,16 +52,29 @@ const LIST_TABLES_SQL: &str = "SELECT name FROM sqlite_master \
 /// request URL, and never embedded in a [`DbError`] message.
 pub struct D1Config {
     pub account_id: String,
+    /// Blank for a connection saved without a database: it lists the
+    /// account's databases instead of tables (ADR-0188).
     pub database_id: String,
     pub api_token: String,
     /// API root. `None` uses Cloudflare's production endpoint; tests
     /// and self-hosted gateways can point it elsewhere.
     pub base_url: Option<String>,
+    /// A database chosen by name from the account's list, for a connection
+    /// saved without an id (ADR-0188). Ignored when `database_id` is set.
+    pub database_name: Option<String>,
 }
 
 pub struct D1Adapter {
     client: reqwest::Client,
-    raw_url: String,
+    base: String,
+    account_id: String,
+    database_id: String,
+    database_name: Option<String>,
+    /// The `/raw` endpoint, once known. Built at connect when the id is
+    /// saved; otherwise looked up the first time a statement needs it.
+    /// `None` inside means the account has several databases and none was
+    /// chosen.
+    raw_url: OnceCell<Option<String>>,
     // Kept private and never surfaced in Debug or errors.
     token: String,
 }
@@ -87,13 +104,104 @@ impl D1Adapter {
             .https_only(true)
             .build()
             .map_err(|e| DbError::Connection(e.to_string()))?;
-        let base = config.base_url.as_deref().unwrap_or(DEFAULT_BASE_URL);
-        let raw_url = build_raw_url(base, &config.account_id, &config.database_id);
+        let base = config
+            .base_url
+            .as_deref()
+            .unwrap_or(DEFAULT_BASE_URL)
+            .to_owned();
+        let database_id = config.database_id.trim().to_owned();
+        let raw_url = if database_id.is_empty() {
+            OnceCell::new()
+        } else {
+            OnceCell::new_with(Some(Some(build_raw_url(
+                &base,
+                &config.account_id,
+                &database_id,
+            ))))
+        };
         Ok(Self {
             client,
+            base,
+            account_id: config.account_id,
+            database_id,
+            database_name: config.database_name.filter(|n| !n.trim().is_empty()),
             raw_url,
             token: config.api_token,
         })
+    }
+
+    /// Saved without an id and not given a name: the connection is the
+    /// account, not one of its databases.
+    fn is_account_wide(&self) -> bool {
+        self.database_id.is_empty() && self.database_name.is_none()
+    }
+
+    /// The `/raw` endpoint of the database statements run in.
+    ///
+    /// For a connection saved without an id: the database named by the tree,
+    /// or the account's only database when it has one. With several and none
+    /// chosen, running a statement in one of them would be a guess, so it is
+    /// refused.
+    async fn raw_url(&self) -> DbResult<String> {
+        let resolved = self
+            .raw_url
+            .get_or_try_init(|| async {
+                let all = self.account_databases().await?;
+                let id = match self.database_name.as_deref() {
+                    Some(name) => Some(databases::id_of(&all, name)?),
+                    None if all.len() == 1 => Some(all[0].uuid.clone()),
+                    None => None,
+                };
+                Ok::<_, DbError>(id.map(|id| build_raw_url(&self.base, &self.account_id, &id)))
+            })
+            .await?;
+        resolved.clone().ok_or_else(|| {
+            DbError::Query(
+                "this connection names no D1 database and the account has several: \
+                 choose a database in the sidebar, or save the connection with one"
+                    .to_owned(),
+            )
+        })
+    }
+
+    /// Every database of the account, walking the list endpoint's pages.
+    async fn account_databases(&self) -> DbResult<Vec<AccountDatabase>> {
+        let mut all = Vec::new();
+        for page in 1..=databases::MAX_PAGES {
+            let reply = self.list_page(page).await?;
+            all.extend_from_slice(reply.databases());
+            if !databases::wants_next_page(&reply, all.len()) {
+                break;
+            }
+        }
+        Ok(all)
+    }
+
+    /// One page of the account's databases.
+    async fn list_page(&self, page: u32) -> DbResult<ListPage> {
+        let response = self
+            .client
+            .get(databases::list_url(&self.base, &self.account_id, page))
+            .bearer_auth(&self.token)
+            .send()
+            .await
+            .map_err(transport_error)?;
+        let status = response.status().as_u16();
+        let body = response.text().await.map_err(transport_error)?;
+        let reply: ListPage = serde_json::from_str(&body).map_err(|e| {
+            DbError::Schema(format!(
+                "malformed D1 database list (status {status}): {e} [{}]",
+                truncate(&body)
+            ))
+        })?;
+        if reply.success {
+            Ok(reply)
+        } else {
+            Err(reclassify_schema(error_from_response(
+                status,
+                &reply.errors,
+            )))
+        }
     }
 
     /// POST a single statement to the `/raw` endpoint and return the
@@ -102,9 +210,10 @@ impl D1Adapter {
         // reqwest's `Error::Display` echoes the full request URL — which
         // for D1 carries the account and database IDs — back into the
         // message. `without_url` strips it before we surface anything.
+        let raw_url = self.raw_url().await?;
         let response = self
             .client
-            .post(&self.raw_url)
+            .post(&raw_url)
             .bearer_auth(&self.token)
             .json(&serde_json::json!({ "sql": sql, "params": [] }))
             .send()
@@ -199,6 +308,7 @@ impl DatabaseAdapter for D1Adapter {
             // `/raw` envelope as `describe_table` (ADR-0054).
             has_foreign_keys: true,
             has_list_indexes: true,
+            has_list_databases: true,
             // D1's HTTP API exposes no multi-statement transaction over
             // `/raw`, so restore cannot run atomically — it falls back to
             // per-statement execution (ADR-0051). `has_atomic_restore` stays
@@ -209,10 +319,31 @@ impl DatabaseAdapter for D1Adapter {
     }
 
     async fn ping(&self) -> DbResult<()> {
+        // An account-wide connection has no database to `SELECT 1` in; one
+        // page of the list proves the token and the account instead.
+        if self.is_account_wide() {
+            return self.list_page(1).await.map(|_| ());
+        }
         self.post_raw("SELECT 1").await.map(|_| ())
     }
 
+    /// The account's databases, by name (ADR-0188). Needs a token that may
+    /// read the account's D1 databases; one scoped to a single database is
+    /// refused by Cloudflare, and that refusal is what comes back.
+    async fn list_databases(&self) -> DbResult<Vec<String>> {
+        Ok(databases::names(&self.account_databases().await?))
+    }
+
     async fn list_tables(&self) -> DbResult<Vec<TableInfo>> {
+        // An account with several databases lists them in the tree instead;
+        // the connection itself holds no tables.
+        if self.is_account_wide() {
+            match self.raw_url().await {
+                Ok(_) => {}
+                Err(DbError::Query(_)) => return Ok(Vec::new()),
+                Err(other) => return Err(other),
+            }
+        }
         // Re-tag the failure category: a failed introspection query is
         // a schema error to the rest of the system, not a user query.
         let envelope = self
@@ -350,7 +481,7 @@ struct D1Envelope {
 }
 
 #[derive(Debug, Deserialize)]
-struct D1ApiError {
+pub(crate) struct D1ApiError {
     #[serde(default)]
     code: Option<i64>,
     #[serde(default)]
@@ -1195,6 +1326,7 @@ mod tests {
             database_id: "db".into(),
             api_token: "token".into(),
             base_url: None,
+            database_name: None,
         })
         .expect("build adapter");
         assert!(adapter.capabilities().has_describe_table);
@@ -1207,6 +1339,7 @@ mod tests {
             database_id: "db".into(),
             api_token: "token".into(),
             base_url: None,
+            database_name: None,
         })
         .expect("build adapter");
         assert!(adapter.capabilities().has_table_ddl);
@@ -1219,6 +1352,7 @@ mod tests {
             database_id: "db".into(),
             api_token: "token".into(),
             base_url: None,
+            database_name: None,
         })
         .expect("build adapter");
         assert!(adapter.capabilities().has_foreign_keys);
@@ -1443,6 +1577,7 @@ mod tests {
             database_id: "db".into(),
             api_token: "token".into(),
             base_url: None,
+            database_name: None,
         })
         .expect("build adapter")
     }

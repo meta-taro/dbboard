@@ -20,6 +20,13 @@ public API is the HTTP contract in
   holds a privilege on. A login that can read only one database shows that
   one's collections directly, as before. A connection saved with a database,
   in the field or in the URI's path, looks exactly as it did (ADR-0187).
+- **A Cloudflare D1 connection can leave the database id blank, and then
+  lists every database in the account.** Each one opens by name the first
+  time it is expanded; dbboard finds its id from the same list. The API token
+  has to be allowed to read the account's D1 databases; a token limited to
+  one database gets Cloudflare's refusal in the sidebar. An account with one
+  database shows its tables directly, and a connection saved with an id looks
+  exactly as it did (ADR-0188).
 
 ## [0.32.0] — 2026-12-18 — Usable from the keyboard, readable at any contrast
 
