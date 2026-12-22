@@ -16057,9 +16057,12 @@ the column's type.
 
 **Decision.**
 
-- *Detection, not a kind.* The adapter asks `SELECT 1 FROM xt.txs LIMIT 1`
-  when a `postgres` connection opens, and any failure means "not XTDB", as
-  for Dolt (ADR-0165). Connections declared Neon, Supabase or Aurora DSQL
+- *Detection, not a kind.* The adapter asks `SELECT version()` when a
+  `postgres` connection opens, and XTDB is the server whose answer names it
+  (`PostgreSQL 16 (XTDB …)`); any failure means "not XTDB", as for Dolt
+  (ADR-0165). Asking for a relation only XTDB has would have worked too, but
+  would leave an error in every ordinary Postgres server's log at every
+  connect. Connections declared Neon, Supabase or Aurora DSQL
   are not asked. Following ADR-0191, where detection alone kept the base
   id, an XTDB server keeps `id() = "postgres"`: no new adapter id, no
   contract change, and no XTDB entry in the add-connection form in this

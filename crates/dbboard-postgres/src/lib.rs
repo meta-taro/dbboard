@@ -464,12 +464,14 @@ impl PostgresAdapter {
 
 /// Whether the server is XTDB. Detection is by asking, never by the
 /// connection's name or URL, and a failure of any kind means "not XTDB"
-/// rather than an error on screen, as for Dolt (ADR-0165).
+/// rather than an error on screen, as for Dolt (ADR-0165). The question is
+/// one every server answers, so asking it costs an ordinary server nothing
+/// in its error log.
 async fn is_xtdb(pool: &PgPool) -> bool {
-    sqlx::raw_sql(xtdb::DETECT_SQL)
-        .fetch_optional(pool)
+    sqlx::query_scalar::<_, String>(xtdb::DETECT_SQL)
+        .fetch_one(pool)
         .await
-        .is_ok()
+        .is_ok_and(|v| xtdb::names_xtdb(&v))
 }
 
 /// Mint a fresh Aurora DSQL IAM token from `params` and open a pool

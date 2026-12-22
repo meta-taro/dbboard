@@ -16,10 +16,15 @@
 
 use dbboard_core::ColumnInfo;
 
-/// Answers only on XTDB: `xt.txs` is its transaction log. Any failure —
-/// the relation missing on Postgres, a permission error, a timeout — means
-/// "not XTDB", as for Dolt's `dolt_version()` (ADR-0165).
-pub(crate) const DETECT_SQL: &str = "SELECT 1 FROM xt.txs LIMIT 1";
+/// Asked once at connect. Every Postgres-wire server answers it without an
+/// error, so an ordinary server's log gains nothing at each connect; XTDB
+/// names itself in the answer (`PostgreSQL 16 (XTDB …)`).
+pub(crate) const DETECT_SQL: &str = "SELECT version()";
+
+/// Whether a `version()` answer is XTDB's.
+pub(crate) fn names_xtdb(version: &str) -> bool {
+    version.contains("(XTDB ")
+}
 
 /// The database a connection is bound to. XTDB has no
 /// `has_database_privilege`, so the Postgres listing cannot run; it serves
@@ -191,8 +196,12 @@ mod tests {
     }
 
     #[test]
-    fn detection_reads_the_transaction_log() {
-        assert!(DETECT_SQL.contains("xt.txs"));
-        assert!(DETECT_SQL.contains("LIMIT 1"));
+    fn detection_asks_the_version_and_finds_xtdb_by_name() {
+        assert_eq!(DETECT_SQL, "SELECT version()");
+        assert!(names_xtdb("PostgreSQL 16 (XTDB 2.2.1)"));
+        assert!(!names_xtdb(
+            "PostgreSQL 17.11 on aarch64-apple-darwin, compiled by clang, 64-bit"
+        ));
+        assert!(!names_xtdb("PostgreSQL 16.4 (Ubuntu 16.4-1) xtdb_fork"));
     }
 }
