@@ -7,7 +7,9 @@ public API is the HTTP contract in
 [`docs/api-contract.md`](docs/api-contract.md) (see
 [ADR-0011](docs/decisions.md)).
 
-## [Unreleased] — Every database a login can read, on MongoDB and D1 too
+## [Unreleased]
+
+## [0.33.0] — 2026-12-22 — Every database a login can read, on MongoDB and D1 too
 
 ### Added
 
