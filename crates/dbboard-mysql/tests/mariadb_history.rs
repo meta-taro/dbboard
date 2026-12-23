@@ -91,6 +91,17 @@ async fn check(adapter: &MySqlAdapter, name: &str, plain: &str) -> Result<(), St
         name: name.to_string(),
     };
 
+    // MariaDB adds the period's end to a versioned table's primary key, so
+    // the catalog says `(id, row_end)`. A row is named by `id` alone.
+    let declared = adapter
+        .describe_table(&table)
+        .await
+        .map_err(|e| e.to_string())?
+        .primary_key;
+    assert_eq!(declared, ["id", "row_end"], "what the catalog declares");
+    let key = history.row_key(&table).await.map_err(|e| e.to_string())?;
+    assert_eq!(key, Some(vec!["id".to_string()]));
+
     let log = history.commit_log(50).await.map_err(|e| e.to_string())?;
     let ours: Vec<_> = log.iter().filter(|c| c.message.contains(name)).collect();
     assert_eq!(ours.len(), 3, "insert, update, delete: {log:?}");
