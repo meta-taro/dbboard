@@ -75,6 +75,16 @@ async fn check(adapter: &MySqlAdapter, name: &str, plain: &str) -> Result<(), St
         adapter.capabilities().has_history,
         "versioned tables were not detected"
     );
+    // A versioned table is a table to browse, not only to read history of:
+    // the sidebar lists it beside the plain one.
+    let listed = adapter.list_tables().await.map_err(|e| e.to_string())?;
+    for wanted in [name, plain] {
+        assert!(
+            listed.iter().any(|t| t.name == wanted),
+            "{wanted} is missing from the table list: {listed:?}"
+        );
+    }
+
     let history = adapter.history().expect("a history reader");
     let table = TableInfo {
         schema: None,

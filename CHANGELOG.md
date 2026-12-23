@@ -23,6 +23,9 @@ public API is the HTTP contract in
   "keeps only its latest value" note. Explicit period columns are found
   through `information_schema.PERIODS` on MariaDB 11.4 and later; older
   servers are read with the implicit `row_start` / `row_end` names.
+  Versioned tables are listed in the sidebar with the rest; MariaDB
+  reports their type as `SYSTEM VERSIONED`, and the listing used to keep
+  only `BASE TABLE`, so they could not be opened.
 - **XTDB is recognised over its PostgreSQL wire** (ADR-0193). Add an
   XTDB node as a PostgreSQL connection; the adapter asks the server at
   connect whether it is XTDB and, when it is, reads it the way XTDB
