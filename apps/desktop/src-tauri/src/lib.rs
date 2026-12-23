@@ -180,6 +180,7 @@ pub fn run() {
             history::row_history,
             history::commit_diff,
             history::blame,
+            history::history_row_key,
             review::pending_changes,
             review::approve_change,
             review::reject_change,

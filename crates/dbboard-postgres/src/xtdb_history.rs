@@ -464,6 +464,13 @@ impl HistoryReader for XtdbHistory {
         let result = self.fetch(&blame_sql(&table), MAX_RESULT_ROWS).await?;
         Ok(parse_blame(&table, &result))
     }
+
+    /// `_id`, which every XTDB row carries and the catalog does not call a
+    /// key (ADR-0193). Named here rather than as the primary key so that
+    /// asking a row's history does not also turn on in-place editing.
+    async fn row_key(&self, _table: &TableInfo) -> DbResult<Option<Vec<String>>> {
+        Ok(Some(vec![ID_COLUMN.to_string()]))
+    }
 }
 
 #[cfg(test)]

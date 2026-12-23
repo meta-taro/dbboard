@@ -425,6 +425,15 @@ export const blame = (
 ): Promise<BlameEntry[]> =>
   invoke('blame', { connectionId, table, database: database ?? null });
 
+// The columns that name a row in the history when the history names them
+// itself, or null for the declared primary key (XTDB's `_id`, ADR-0193).
+export const historyRowKey = (
+  connectionId: string,
+  table: TableInfo,
+  database?: string | null,
+): Promise<string[] | null> =>
+  invoke('history_row_key', { connectionId, table, database: database ?? null });
+
 // --- Changes waiting for a person to approve (ADR-0176) -------------------
 //
 // `available: false` from `pendingChanges` means the connection keeps no such

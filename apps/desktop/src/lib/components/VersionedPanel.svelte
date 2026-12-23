@@ -11,6 +11,7 @@
     blame,
     commitDiff,
     describeTable,
+    historyRowKey,
     tableKey,
     type TableInfo,
   } from '$lib/api';
@@ -21,6 +22,7 @@
   import {
     blameRows,
     diffRows,
+    historyKey,
     keepsNoHistory,
     keyFor,
     parentOf,
@@ -70,20 +72,23 @@
     }
   });
 
-  // The primary key decides whether a row's history can be asked for.
+  // The row key decides whether a row's history can be asked for. It is the
+  // declared primary key unless the history names one itself (XTDB's `_id`,
+  // which the catalog does not call a key so that editing stays off).
   $effect(() => {
     const t = table;
     primaryKey = null;
     if (!t) return;
     const conn = workspace.connectionId;
-    describeTable(conn, t.name, t.schema, workspace.database)
-      .then((schema) => {
-        if (table === t) primaryKey = schema.primary_key;
-      })
-      .catch(() => {
-        // The diff still reads without it; only the per-row history is lost.
-        if (table === t) primaryKey = [];
-      });
+    const db = workspace.database;
+    const named = historyRowKey(conn, t, db).catch(() => null);
+    const declared = describeTable(conn, t.name, t.schema, db)
+      .then((schema) => schema.primary_key)
+      // The diff still reads without it; only the per-row history is lost.
+      .catch(() => [] as string[]);
+    Promise.all([named, declared]).then(([n, d]) => {
+      if (table === t) primaryKey = historyKey(n, d);
+    });
   });
 
   let seq = 0;

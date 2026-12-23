@@ -179,6 +179,9 @@ async fn xtdb_history_fills_the_commits_tab() {
     assert_eq!(one_step.changes.len(), 1);
     assert_eq!(one_step.changes[0].kind, ChangeKind::Removed);
 
+    let key = history.row_key(&info).await.expect("row key");
+    assert_eq!(key, Some(vec!["_id".to_string()]));
+
     let versions = history
         .row_history(&info, &[("_id".to_string(), text("1"))], 10)
         .await

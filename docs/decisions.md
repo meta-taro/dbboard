@@ -16108,3 +16108,26 @@ shows no errors. Editing stays off. The per-row history on screen needs
 either a declared-key answer that does not also enable editing, or a panel
 that can be told the key; that is the next step, together with seeing the
 tab on screen.
+
+## ADR-0194 — A history names its own row key (2026-12-23)
+
+**Context.** The Commits tab offers a row's history and *Last changed by*
+only for a table with a declared primary key, and reads that key from the
+structure view. XTDB names every row by `_id` but its catalog declares no
+key, and ADR-0193 keeps it that way on purpose: a declared key turns on
+in-place editing, which XTDB cannot do safely. So the reader could answer
+both questions and the panel never asked them.
+
+**Decision.** `HistoryReader` gains `row_key(table)`, which answers the
+columns that name a row in that history when they are not the declared
+key, and `None` — the default — when they are. XTDB answers `["_id"]`
+without a round trip. The service and the app expose it as
+`history_row_key`; the panel asks it next to the structure view and takes
+its answer over the declared key. Editing still follows the declared key
+alone, so it stays off for XTDB.
+
+**Consequences.** On XTDB the Commits tab's per-row history and *Last
+changed by* open, keyed by `_id`. Dolt, MariaDB and Umbrachyx are
+unchanged, because they answer `None`. A history over a store with some
+other row id can name it the same way without touching editing.
+

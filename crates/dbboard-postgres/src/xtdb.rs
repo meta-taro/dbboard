@@ -143,6 +143,22 @@ mod tests {
         assert!(plain_adapter().history().is_none());
     }
 
+    /// The history names `_id` as the row key while the catalog still
+    /// reports no primary key, so the row's history opens and editing
+    /// stays off.
+    #[tokio::test]
+    async fn the_history_names_id_as_the_row_key_without_a_round_trip() {
+        let adapter = xtdb_adapter();
+        let table = TableInfo::qualified("public", "items");
+        let key = adapter
+            .history()
+            .expect("history")
+            .row_key(&table)
+            .await
+            .expect("row key");
+        assert_eq!(key, Some(vec!["_id".to_string()]));
+    }
+
     /// Asked anyway, keys and indexes are empty, without a round trip.
     #[tokio::test]
     async fn keys_and_indexes_are_empty_without_asking_the_server() {

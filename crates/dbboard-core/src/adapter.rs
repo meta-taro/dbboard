@@ -503,6 +503,17 @@ mod tests {
         );
     }
 
+    /// A history that says nothing about its rows' key leaves it to the
+    /// catalog's declared primary key.
+    #[tokio::test]
+    async fn a_history_names_no_row_key_of_its_own_by_default() {
+        let key = FullAdapter
+            .row_key(&TableInfo::unqualified("users"))
+            .await
+            .expect("row key");
+        assert_eq!(key, None);
+    }
+
     #[tokio::test]
     async fn default_describe_table_surfaces_capability_error() {
         let err = NoopAdapter

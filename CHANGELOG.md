@@ -33,7 +33,8 @@ public API is the HTTP contract in
   `_system_from`, `_system_to`, `_valid_from` and `_valid_to` columns are
   left out of the column list. Its system time fills the Commits tab: each
   instant at which a row of a table in `public` changed is one entry, and a
-  diff between two instants pairs the rows by `_id`. Editing cells in place
+  diff between two instants pairs the rows by `_id`, and a row's history
+  and *Last changed by* name the row by `_id` (ADR-0194). Editing cells in place
   stays off for XTDB, because it reports no affected rows and stores a
   quoted number as text. The connection keeps the id `postgres`, and there
   is no XTDB entry in the add-connection form.

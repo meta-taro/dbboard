@@ -5,6 +5,7 @@ import {
   blameRows,
   commitDetails,
   diffRows,
+  historyKey,
   keepsNoHistory,
   keyFor,
   parentOf,
@@ -180,5 +181,18 @@ describe('keepsNoHistory', () => {
   it('leaves every other error an error', () => {
     expect(keepsNoHistory('capability unavailable: describe_table not supported')).toBe(false);
     expect(keepsNoHistory('query failed: keeps only its latest value')).toBe(false);
+  });
+});
+
+describe('historyKey', () => {
+  it('takes the key the history names over the declared one', () => {
+    expect(historyKey(['_id'], [])).toEqual(['_id']);
+    expect(historyKey(['_id'], ['id'])).toEqual(['_id']);
+  });
+
+  it('falls back to the declared primary key', () => {
+    expect(historyKey(null, ['id', 'code'])).toEqual(['id', 'code']);
+    expect(historyKey([], ['id'])).toEqual(['id']);
+    expect(historyKey(null, [])).toEqual([]);
   });
 });

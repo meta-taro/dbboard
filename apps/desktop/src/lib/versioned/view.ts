@@ -156,6 +156,15 @@ export function versionRows(history: RowHistory): VersionRow[] {
 }
 
 /**
+ * The columns that name a row in the history: the ones the history names
+ * itself when it does (XTDB's `_id`, which its catalog does not call a key),
+ * else the primary key the catalog declares.
+ */
+export function historyKey(named: string[] | null, declared: string[]): string[] {
+  return named && named.length > 0 ? named : declared;
+}
+
+/**
  * The primary key of `row`, in the key's own column order, ready to ask for
  * the row's history. Null when the table has no primary key or the row lacks
  * one of its columns: a partial key would match other rows too.
