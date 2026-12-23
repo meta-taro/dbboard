@@ -101,6 +101,13 @@ grid. For a join or a grouped query it also offers, for each table behind the
 result, a statement that reads that table's rows one for one; picking it puts
 the statement in the editor and runs it, and those rows take edits.
 
+**See what changed.** A database that keeps its own history gets a
+*Commits* tab: Dolt, and MariaDB with system-versioned tables. Pick a
+change to see the rows it added, modified or removed, each changed cell
+beside its old value, or open one row to see every value it has had. A
+MariaDB table has no commits, so each change is named by the time it was
+made and by the tables it touched. The tab only reads.
+
 **From the keyboard, at any size.** Tab into the result grid and the arrow
 keys move a cell cursor; Enter edits, Space selects the row, and each column
 header is a button that sorts. Ctrl/Cmd with `+` and `−` zooms the window.
@@ -171,6 +178,8 @@ saved password ([ADR-0179](docs/decisions.md)).
 - Supabase (managed PostgreSQL)
 - AWS Aurora DSQL (managed PostgreSQL-wire)
 - MySQL / MariaDB (`mysql://…`, its own SQL dialect)
+- Dolt (`mysql://…`; its own entry in the connection list, over the MySQL
+  adapter)
 - Cloud Firestore (document store, REST API — read-only)
 - MongoDB (document store, official driver — read-only)
 - Redis-compatible stores: Redis, Valkey, Amazon MemoryDB, Amazon
@@ -189,7 +198,11 @@ MySQL / MariaDB is the first engine on a genuinely different SQL dialect
 (back-tick identifiers, back-slash string escapes, `X'…'` blobs, no
 `NaN`/`±Inf` in `DOUBLE`): it has its own `dbboard-mysql` adapter over
 `sqlx`'s MySQL driver and a distinct `SqlDialect::MySql`. See
-[ADR-0068](docs/decisions.md).
+[ADR-0068](docs/decisions.md). Dolt speaks the MySQL wire protocol and is
+served by the same adapter: pick *Dolt* in the connection form and it is
+labelled `"dolt"` the way Neon is labelled over Postgres. Its *Commits* tab
+still comes from asking the server, so a Dolt server added as plain MySQL
+keeps working as before ([ADR-0191](docs/decisions.md)).
 
 Cloud Firestore is the first adapter that is not SQL at all. A query is a
 Firestore [`StructuredQuery`](https://firebase.google.com/docs/firestore/reference/rest/v1/StructuredQuery)
@@ -347,7 +360,7 @@ keychain. Import is skip-and-report on id/reference conflicts. See
 
 A connection to a database that only listens on a bastion's `localhost`
 can reach it through an **SSH tunnel**: the desktop connection form has an
-**SSH tunnel** section (for the Postgres family, MySQL and the Redis-compatible
+**SSH tunnel** section (for the Postgres family, MySQL, Dolt and the Redis-compatible
 stores) to set the
 bastion host/port/user, key- or password-based auth, and a mandatory
 server host-key pin (fingerprint or `known_hosts`). dbboard opens a

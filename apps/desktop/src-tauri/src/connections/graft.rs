@@ -32,6 +32,7 @@ where
     Ok(match kind {
         KindEditInput::Postgres { url } => KindEditInput::Postgres { url: apply(url)? },
         KindEditInput::MySql { url } => KindEditInput::MySql { url: apply(url)? },
+        KindEditInput::Dolt { url } => KindEditInput::Dolt { url: apply(url)? },
         KindEditInput::Neon { url } => KindEditInput::Neon { url: apply(url)? },
         KindEditInput::Supabase { url } => KindEditInput::Supabase { url: apply(url)? },
         KindEditInput::AuroraDsql { url } => KindEditInput::AuroraDsql { url: apply(url)? },
@@ -53,6 +54,9 @@ mod tests {
             KindEditInput::MySql {
                 url: Some("mysql://app@db:3306/x".to_string()),
             },
+            KindEditInput::Dolt {
+                url: Some("mysql://root@db:3306/x".to_string()),
+            },
             KindEditInput::Neon {
                 url: Some("postgres://app@db:5432/x".to_string()),
             },
@@ -68,6 +72,7 @@ mod tests {
             let url = match out {
                 KindEditInput::Postgres { url }
                 | KindEditInput::MySql { url }
+                | KindEditInput::Dolt { url }
                 | KindEditInput::Neon { url }
                 | KindEditInput::Supabase { url }
                 | KindEditInput::AuroraDsql { url } => url,

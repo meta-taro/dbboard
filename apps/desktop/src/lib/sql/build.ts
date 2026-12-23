@@ -15,9 +15,10 @@ export type SqlDialect = 'ansi' | 'mysql';
 
 /** Map a `ConnectionView.kind` slug onto its quoting dialect. Unknown and
  *  missing kinds fall back to ANSI: it is what every adapter except MySQL
- *  accepts, so it is the safe guess for an adapter added after this code. */
+ *  accepts, so it is the safe guess for an adapter added after this code.
+ *  `dolt` is the MySQL adapter under its own name (ADR-0191). */
 export function dialectForKind(kind: string | undefined): SqlDialect {
-  return kind === 'mysql' ? 'mysql' : 'ansi';
+  return kind === 'mysql' || kind === 'dolt' ? 'mysql' : 'ansi';
 }
 
 /** Quote an identifier for `dialect`, doubling the embedded quote character so

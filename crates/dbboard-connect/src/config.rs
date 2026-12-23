@@ -85,6 +85,16 @@ pub enum BackendConfig {
         /// Optional SSH tunnel to forward through (ADR-0069).
         ssh: Option<ResolvedSsh>,
     },
+    /// `MySQL`-wire connection labelled as Dolt (ADR-0191). Wire shape is
+    /// identical to [`BackendConfig::MySql`]; the distinction is the flavor
+    /// the adapter exposes through `id()`, as Neon is to Postgres. There is
+    /// no env-var path to it: `DBBOARD_MYSQL_URL` already reaches a Dolt
+    /// server, which the adapter recognises by asking (ADR-0165).
+    Dolt {
+        url: String,
+        /// Optional SSH tunnel to forward through (ADR-0069).
+        ssh: Option<ResolvedSsh>,
+    },
     /// Postgres-wire connection labelled as Neon (ADR-0018). Wire shape
     /// is identical to [`BackendConfig::Postgres`]; the distinction is
     /// the flavor the adapter exposes through `id()`, so the connection
@@ -175,6 +185,7 @@ impl fmt::Debug for BackendConfig {
             Self::D1(_) => f.write_str("D1(<redacted>)"),
             Self::Postgres { .. } => f.write_str("Postgres(<redacted>)"),
             Self::MySql { .. } => f.write_str("MySql(<redacted>)"),
+            Self::Dolt { .. } => f.write_str("Dolt(<redacted>)"),
             Self::Neon { .. } => f.write_str("Neon(<redacted>)"),
             Self::Supabase { .. } => f.write_str("Supabase(<redacted>)"),
             Self::AuroraDsql { .. } => f.write_str("AuroraDsql(<redacted>)"),
@@ -351,6 +362,10 @@ fn attach_env_ssh(backend: BackendConfig, env: &EnvSnapshot) -> Result<BackendCo
             ssh: Some(resolved),
         }),
         BackendConfig::MySql { url, .. } => Ok(BackendConfig::MySql {
+            url,
+            ssh: Some(resolved),
+        }),
+        BackendConfig::Dolt { url, .. } => Ok(BackendConfig::Dolt {
             url,
             ssh: Some(resolved),
         }),
@@ -681,6 +696,10 @@ fn entry_to_backend(
             url: secrets.get(keyring_url_ref)?,
             ssh: entry_ssh(entry, secrets)?,
         }),
+        ConnectionKind::Dolt { keyring_url_ref } => Ok(BackendConfig::Dolt {
+            url: secrets.get(keyring_url_ref)?,
+            ssh: entry_ssh(entry, secrets)?,
+        }),
         ConnectionKind::Neon { keyring_url_ref } => Ok(BackendConfig::Neon {
             url: secrets.get(keyring_url_ref)?,
             ssh: entry_ssh(entry, secrets)?,
@@ -950,6 +969,16 @@ mod tests {
             kind: ConnectionKind::MySql {
                 keyring_url_ref: url_ref.to_string(),
             },
+        }
+    }
+
+    fn dolt_entry(id: &str, url_ref: &str) -> ConnectionEntry {
+        ConnectionEntry {
+            name: format!("dolt {id}"),
+            kind: ConnectionKind::Dolt {
+                keyring_url_ref: url_ref.to_string(),
+            },
+            ..mysql_entry(id, url_ref)
         }
     }
 
@@ -1783,6 +1812,20 @@ fingerprint = "SHA256:abc"
         assert!(
             matches!(cfg, BackendConfig::MySql { url, .. } if url == "mysql://from-store"),
             "MySQL URL must be loaded from the secret store"
+        );
+    }
+
+    #[test]
+    fn dolt_entry_resolves_url_through_the_secret_store() {
+        let file = file_with(vec![dolt_entry("ledger", "dbboard.ledger.url")]);
+        let secrets = InMemorySecretStore::new();
+        secrets
+            .set("dbboard.ledger.url", "mysql://from-store-as-dolt")
+            .expect("seed");
+        let cfg = resolve_backend(&empty_env(), &file, &secrets).expect("resolve");
+        assert!(
+            matches!(cfg, BackendConfig::Dolt { url, .. } if url == "mysql://from-store-as-dolt"),
+            "Dolt URL must be loaded from the secret store under the Dolt variant"
         );
     }
 

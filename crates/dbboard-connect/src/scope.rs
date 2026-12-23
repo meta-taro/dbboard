@@ -43,6 +43,10 @@ pub fn scoped_to_database(config: BackendConfig, database: &str) -> DbResult<Bac
             url: with_database(&url, database)?,
             ssh,
         },
+        BackendConfig::Dolt { url, ssh } => BackendConfig::Dolt {
+            url: with_database(&url, database)?,
+            ssh,
+        },
         // `MongoDB` names its database in a field of its own, which wins over
         // the URI's path, so the URI (and the password in it) is left alone.
         BackendConfig::MongoDb(mut mongo) => {
@@ -88,7 +92,8 @@ pub fn configured_database(config: &BackendConfig) -> Option<String> {
     let (BackendConfig::Postgres { url, .. }
     | BackendConfig::Neon { url, .. }
     | BackendConfig::Supabase { url, .. }
-    | BackendConfig::MySql { url, .. }) = config
+    | BackendConfig::MySql { url, .. }
+    | BackendConfig::Dolt { url, .. }) = config
     else {
         return None;
     };
@@ -169,7 +174,8 @@ mod tests {
             BackendConfig::Postgres { url, .. }
             | BackendConfig::Neon { url, .. }
             | BackendConfig::Supabase { url, .. }
-            | BackendConfig::MySql { url, .. } => url,
+            | BackendConfig::MySql { url, .. }
+            | BackendConfig::Dolt { url, .. } => url,
             _ => panic!("not a URL-shaped backend"),
         }
     }
@@ -218,6 +224,31 @@ mod tests {
         };
         let scoped = scoped_to_database(config, "shop").expect("scoped");
         assert_eq!(url_of(&scoped), "mysql://app@h:3306/shop?ssl-mode=disabled");
+    }
+
+    /// Dolt is listed and scoped exactly like MySQL (ADR-0191): one server,
+    /// many databases, the picked one becomes the default.
+    #[test]
+    fn dolt_changes_its_default_database_and_reads_it_back() {
+        let config = BackendConfig::Dolt {
+            url: "mysql://root@h:3306?ssl-mode=disabled".into(),
+            ssh: None,
+        };
+        assert_eq!(configured_database(&config), None);
+        let scoped = scoped_to_database(config, "ledger").expect("scoped");
+        assert!(matches!(scoped, BackendConfig::Dolt { .. }), "{scoped:?}");
+        assert_eq!(
+            url_of(&scoped),
+            "mysql://root@h:3306/ledger?ssl-mode=disabled"
+        );
+        assert_eq!(configured_database(&scoped).as_deref(), Some("ledger"));
+        // No maintenance-database default: like MySQL it opens without one.
+        let listed = with_listing_default(BackendConfig::Dolt {
+            url: "mysql://root@h:3306".into(),
+            ssh: None,
+        })
+        .expect("ok");
+        assert_eq!(url_of(&listed), "mysql://root@h:3306");
     }
 
     #[test]

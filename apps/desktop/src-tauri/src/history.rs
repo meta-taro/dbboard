@@ -98,6 +98,23 @@ pub(crate) async fn blame(
         .map_err(|e| e.to_string())
 }
 
+/// The columns that name a row of `table` in its history, or `None` for
+/// the declared primary key. XTDB answers `_id`, which its catalog does not
+/// call a key (ADR-0193).
+#[tauri::command]
+pub(crate) async fn history_row_key(
+    state: tauri::State<'_, AppState>,
+    connection_id: String,
+    database: Option<String>,
+    table: TableInfo,
+) -> Result<Option<Vec<String>>, String> {
+    state
+        .service
+        .history_row_key(Target::new(&connection_id, database.as_deref()), &table)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

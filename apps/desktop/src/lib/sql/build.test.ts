@@ -18,6 +18,11 @@ describe('dialectForKind', () => {
     expect(dialectForKind('mysql')).toBe('mysql');
   });
 
+  // A `dolt` connection is the MySQL adapter under its own label (ADR-0191).
+  it('maps the Dolt kind to the back-tick dialect too', () => {
+    expect(dialectForKind('dolt')).toBe('mysql');
+  });
+
   // Every other adapter we ship (Postgres family, SQLite/libSQL, D1) accepts
   // the ANSI double quote, so they share one dialect.
   it.each(['postgres', 'neon', 'supabase', 'aurora-dsql', 'aurora-dsql-iam', 'turso', 'd1'])(

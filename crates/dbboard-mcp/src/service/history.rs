@@ -137,6 +137,24 @@ impl McpService {
             .ok_or_else(|| ServiceError::NoHistory(adapter.id().to_string()))?;
         Ok(history.blame(table).await?)
     }
+
+    /// The columns that name a row of `table` in its history, when the
+    /// history names them itself; `None` means the declared primary key.
+    ///
+    /// # Errors
+    ///
+    /// [`ServiceError::NoHistory`] when the connection keeps none.
+    pub async fn history_row_key<'t>(
+        &self,
+        target: impl Into<Target<'t>>,
+        table: &TableInfo,
+    ) -> Result<Option<Vec<String>>, ServiceError> {
+        let adapter = self.adapter_for_target(target.into()).await?;
+        let history = adapter
+            .history()
+            .ok_or_else(|| ServiceError::NoHistory(adapter.id().to_string()))?;
+        Ok(history.row_key(table).await?)
+    }
 }
 
 fn clamp(asked: Option<usize>, default: usize, max: usize) -> usize {
@@ -403,6 +421,17 @@ mod tests {
         let blame = fx.service.blame("dolt", &orders()).await.expect("blame");
         assert_eq!(blame.len(), 1);
         assert_eq!(asked(&fx), ["blame orders"]);
+    }
+
+    #[tokio::test]
+    async fn a_history_that_names_no_row_key_leaves_it_to_the_catalog() {
+        let fx = fixture().await;
+        let key = fx
+            .service
+            .history_row_key("dolt", &orders())
+            .await
+            .expect("row key");
+        assert_eq!(key, None);
     }
 
     #[test]

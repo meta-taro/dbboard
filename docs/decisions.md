@@ -15897,3 +15897,237 @@ is open keeps working until the adapter is rebuilt, because the id was
 resolved once.
 
 **Relates to.** ADR-0162, ADR-0187, `docs/every-database.md`.
+
+## ADR-0189 — MariaDB system-versioned tables fill the history views (2026-12-23)
+
+**Status.** Accepted.
+
+**Context.** ADR-0165 shaped the history views (a commit log, one row's
+past values, a diff between two commits, who last changed each row) so that
+sources other than Dolt could fill them, and named MariaDB system-versioned
+tables as the next. Those tables keep every past version of a row with the
+times it became and stopped being current, reached through `FOR
+SYSTEM_TIME`. There are no commits, no authors and no messages, and MariaDB
+stamps each statement rather than each transaction.
+
+**Decision.**
+
+- A MySQL-wire connection that is not Dolt gets a history reader when the
+  login can see at least one table whose `information_schema.TABLES.TABLE_TYPE`
+  is `SYSTEM VERSIONED`. Asked once at connect, like Dolt's detection; a
+  failure means no history.
+- A **commit is an instant**: a time at which a row of any versioned table in
+  the connection's database began, or stopped, being current. Its hash and
+  its date are both that instant as the server prints it, and its message is
+  the names of the tables that changed then. The author and e-mail are
+  empty. The screen shows such a hash whole and leaves out what is empty.
+- A **diff** between two instants reads only the versions current at exactly
+  one of them, and pairs them by primary key into added, modified and
+  removed rows. A table without a primary key cannot pair, so a change shows
+  as a removal and an addition.
+- **Row history** is the row's versions newest first; **blame** is when each
+  current row became current, and needs a primary key as it does for Dolt.
+- Period columns are read from `information_schema.PERIODS` (MariaDB 11.4+);
+  on an older server, or for a table with implicit periods, they are
+  `row_start` and `row_end`. They are left out of the columns shown.
+- An instant passed back from the screen is checked against the shape the
+  server prints before it reaches SQL, so a Dolt hash or a typo is an error,
+  not an empty diff. Every read runs in the adapter's read-only transaction.
+
+**Consequences.** MariaDB history appears in the same Commits tab with no
+new screen. The commit log reads every version of up to 64 versioned tables,
+which on a table with a long history is a full read of it; the read-only
+transaction's statement timeout bounds it. Transaction-precise tables
+(`BIGINT UNSIGNED` periods) are not read as times and are not supported yet.
+Two statements of one transaction appear as two changes, because that is
+how MariaDB records them.
+
+## ADR-0190 — A named profile keeps its secrets in its own keychain item (2026-12-23)
+
+**Status.** Accepted. Amends ADR-0179.
+
+**Context.** ADR-0097 made `DBBOARD_CONFIG_DIR` move every file dbboard owns,
+so a second profile (the demo profile of ADR-0098, a throwaway for a bug
+report) can never hold one file of the real one. Secrets were left where
+they were, on the grounds that they are keyed by connection id. ADR-0179
+then put every secret on macOS into one keychain item, `dbboard.all-secrets`,
+and that reasoning stopped holding: every profile read and rewrote the same
+item, and a secret missing from it was looked up again under its own name,
+the way versions before ADR-0179 stored it. A demo profile saving one
+connection rewrote the item holding every real password, and its first
+launch asked the keychain for the real profile's secrets.
+
+**Decision.** On macOS, when `DBBOARD_CONFIG_DIR` is set to a non-blank
+value, secrets go in `dbboard.all-secrets.profile-<hash>`, where the hash is
+64-bit FNV-1a of the directory as given (stable across releases and
+platforms, and the same for the app and `dbboard-mcp`). Such a profile never
+falls back to per-secret items, and never deletes one: those belong to the
+default profile, the only one that can have secrets from before ADR-0179.
+Both map items are refused as single secrets. The default profile is
+unchanged.
+
+**Consequences.** A demo profile can hold connections with secrets without
+asking the keychain about real ones. Moving a profile to another directory
+moves it to another item, and its secrets have to be entered again; the hash
+is pinned by a test so a release cannot orphan them. Windows and Linux are
+unaffected: they keep one entry per secret, keyed by connection id.
+
+## ADR-0191 — Dolt as a flavored kind over `dbboard-mysql` (2026-12-23)
+
+**Status.** Accepted. Follows ADR-0018 and ADR-0165.
+
+**Context.** Dolt speaks the MySQL wire protocol, so since ADR-0165 it has
+been added as a `mysql` connection and recognised by asking `dolt_version()`.
+That works, but the connection list cannot say which entry is the versioned
+one, and someone adding a Dolt server has to know it is "really MySQL"
+before the form makes sense. Neon had the same shape over Postgres and
+ADR-0018 settled it with a kind of its own.
+
+**Decision.** `dolt` is a connection kind, byte-identical to `mysql`:
+`kind = "dolt"` and one `keyring_url_ref` to a `mysql://…` URL, an optional
+SSH bastion, databases listed and scoped as for MySQL, MySQL's SQL dialect,
+default port 3306. It is labelled *Dolt*. The MySQL adapter opened through
+`connect_dolt` reports `"dolt"` from `id()`, which is added to the HTTP
+contract's adapter ids and maps to `SqlDialect::MySql`. The agent-facing kind
+label is `dolt` too. History is still detected by asking the server, never
+assumed from the kind, so a `dolt` connection is expected to have the Commits
+tab and a Dolt server saved as `mysql` keeps it. There is no
+`DBBOARD_DOLT_URL` resolver variable: `DBBOARD_MYSQL_URL` already reaches a
+Dolt server, and that name is used by the live Dolt test. Changing a
+connection between `mysql` and `dolt` is a delete and re-add, as every kind
+change is (ADR-0016).
+
+**Consequences.** Adding a kind is additive for the contract: a client that
+only cares about dialect may treat `dolt` as `mysql`. A `connections.toml`
+holding `kind = "dolt"` cannot be read by an older build, which refuses an
+unknown kind; existing `mysql` entries are untouched and need no migration.
+The write side of Dolt (commit, branch checkout, merge) is still to come,
+each behind its own permission design (ADR-0087).
+
+## ADR-0192 — XTDB needs its own flavor of the Postgres adapter (2026-12-23)
+
+**Status.** Accepted. A finding, recorded before anything is built.
+
+**Context.** The roadmap lists XTDB as a versioned database reached over
+the PostgreSQL wire, and asks first whether the shared pg-wire adapter is
+enough. It was checked against XTDB 2.2.1 (in-memory node, pgwire server)
+through `dbboard-postgres` unchanged, one adapter call at a time.
+
+**Finding.**
+
+| Call | Result |
+|---|---|
+| connect, ping | Works |
+| `list_tables` | Works; XTDB's own `xt` schema is listed beside `public` |
+| `describe_table` | Works; the system columns `_system_from`, `_valid_from` and so on are listed as columns |
+| `query` (a plain `SELECT`), `execute` (`INSERT`, `UPDATE`) | Works |
+| `query_read_only` (the agent's path and every history read) | Fails: XTDB does not parse `SET LOCAL`. `BEGIN READ ONLY` and a plain `SET statement_timeout` are accepted |
+| `foreign_keys`, `list_indexes` | Fails: XTDB does not parse `unnest` in the catalog query. XTDB has no foreign keys or secondary indexes to list |
+| `table_ddl` | Fails: no `pg_get_constraintdef` |
+| `list_databases` | Fails: no `has_database_privilege` |
+| A bitemporal query (`FOR ALL VALID_TIME`) | Runs on the server, but is refused by the read-only statement check, whose parser does not know the clause |
+
+**Decision.** XTDB gets its own flavor of the Postgres adapter, the way
+Neon and Aurora DSQL are flavors (ADR-0018, ADR-0021), detected by asking
+the server rather than by name. That flavor opens its read-only transaction
+without `SET LOCAL`; reports no foreign keys, indexes or DDL instead of
+failing on them; lists one database; keeps the system columns out of the
+column list; and reads history through `FOR VALID_TIME` / `FOR SYSTEM_TIME`
+in a `HistoryReader`, as MariaDB's system-versioned tables do (ADR-0189). The
+read-only check accepts those clauses for this flavor only.
+
+**Consequences.** Nothing ships from this ADR; it sets the work for the
+next roadmap row. Until then an XTDB server added as Postgres can be browsed
+and queried by hand, but an agent cannot read it and its structure view
+shows errors for keys and indexes.
+
+## ADR-0193 — XTDB, detected, as a flavor of the Postgres adapter (2026-12-23)
+
+**Status.** Accepted. Implements ADR-0192.
+
+**Context.** ADR-0192 measured what XTDB 2.2.1 refuses through the
+unchanged Postgres adapter. Building the flavor measured a little more on
+the same version: `SET TRANSACTION READ ONLY` is accepted after `BEGIN` and
+enforced (`DML is not allowed in a READ ONLY transaction`); a plain
+`SET statement_timeout` is accepted, not enforced, and survives `ROLLBACK`;
+there is no `DECLARE CURSOR`; `information_schema` reports no primary key,
+although `_id` is one on every table; every write reports 0 affected rows;
+and a quoted value written to a numeric column is stored as text, changing
+the column's type.
+
+**Decision.**
+
+- *Detection, not a kind.* The adapter asks `SELECT version()` when a
+  `postgres` connection opens, and XTDB is the server whose answer names it
+  (`PostgreSQL 16 (XTDB …)`); any failure means "not XTDB", as for Dolt
+  (ADR-0165). Asking for a relation only XTDB has would have worked too, but
+  would leave an error in every ordinary Postgres server's log at every
+  connect. Connections declared Neon, Supabase or Aurora DSQL
+  are not asked. Following ADR-0191, where detection alone kept the base
+  id, an XTDB server keeps `id() = "postgres"`: no new adapter id, no
+  contract change, and no XTDB entry in the add-connection form in this
+  change. A kind of its own can follow the way Dolt's did.
+- *Read-only transaction.* `SET TRANSACTION READ ONLY` alone. The timeout
+  is not sent: it would cancel nothing and stay on the pooled connection.
+  The row cap streams the portal, as on Aurora DSQL.
+- *Capabilities.* No foreign keys, indexes or table DDL, so the structure
+  view, the relationship sweep and the dump skip them; asked anyway, keys
+  and indexes are empty and DDL is a capability error. The database list
+  is `current_database()`. `describe_table` leaves out `_system_from`,
+  `_system_to`, `_valid_from` and `_valid_to` and numbers the rest as
+  `SELECT *` returns them.
+- *Primary key.* Reported as the server reports it, which is none. Saying
+  `_id` would turn on in-place editing, and with the two write behaviours
+  above an edit would store `'11'` as text in a number column and then
+  report that no row matched. The cost is that the Commits tab's per-row
+  history and *Last changed by*, which the panel offers only for a table
+  with a declared key, are not reachable on screen yet; the reader answers
+  both.
+- *History.* A `HistoryReader` over system time, shaped like ADR-0189's: a
+  commit is an instant (one XTDB transaction), the log is the instants at
+  which a row of a table in `public` began or stopped being current
+  (`FOR ALL SYSTEM_TIME`), a diff between two instants is the versions
+  current at exactly one of them, paired by `_id`, a row's history is one
+  `_id`'s versions, and blame is the `_system_from` of each current row.
+  Valid time is left at XTDB's default, the present.
+- *The read-only check.* Two paths, so that nothing typed by an agent goes
+  unchecked. The history reader runs only SQL it built from catalog names
+  and an instant it validated as a timestamp, inside the engine-enforced
+  read-only transaction, without the statement check. An agent's query on
+  XTDB goes through `classify_read_only_temporal`: temporal clauses whose
+  operands are literals (a string, `TIMESTAMP '…'`, `DATE '…'`,
+  `CURRENT_TIMESTAMP`, `CURRENT_DATE`, `NULL`) are cut out of a copy by
+  byte range, and the rest is checked as usual. A cut clause cannot hold a
+  statement or a subquery; a clause with any other operand stays in the
+  text and is refused by the parser. Other Postgres servers keep the plain
+  check.
+
+**Consequences.** An XTDB node added as Postgres can be browsed, queried by
+an agent, and its Commits tab shows the log and diffs. The structure view
+shows no errors. Editing stays off. The per-row history on screen needs
+either a declared-key answer that does not also enable editing, or a panel
+that can be told the key; that is the next step, together with seeing the
+tab on screen.
+
+## ADR-0194 — A history names its own row key (2026-12-23)
+
+**Context.** The Commits tab offers a row's history and *Last changed by*
+only for a table with a declared primary key, and reads that key from the
+structure view. XTDB names every row by `_id` but its catalog declares no
+key, and ADR-0193 keeps it that way on purpose: a declared key turns on
+in-place editing, which XTDB cannot do safely. So the reader could answer
+both questions and the panel never asked them.
+
+**Decision.** `HistoryReader` gains `row_key(table)`, which answers the
+columns that name a row in that history when they are not the declared
+key, and `None` — the default — when they are. XTDB answers `["_id"]`
+without a round trip. The service and the app expose it as
+`history_row_key`; the panel asks it next to the structure view and takes
+its answer over the declared key. Editing still follows the declared key
+alone, so it stays off for XTDB.
+
+**Consequences.** On XTDB the Commits tab's per-row history and *Last
+changed by* open, keyed by `_id`. Dolt, MariaDB and Umbrachyx are
+unchanged, because they answer `None`. A history over a store with some
+other row id can name it the same way without touching editing.
+

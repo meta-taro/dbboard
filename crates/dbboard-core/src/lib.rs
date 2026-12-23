@@ -17,6 +17,7 @@ mod error;
 mod history;
 mod limits;
 mod read_only;
+mod read_only_temporal;
 mod restore;
 mod review;
 mod row;
@@ -54,6 +55,7 @@ pub use read_only::{
     check_read_only, classify_read_only, is_single_read_only_statement, ReadOnlyStatement,
     ReadOnlyViolation,
 };
+pub use read_only_temporal::{classify_read_only_temporal, mask_temporal_clauses};
 pub use restore::{
     classify_script, plan_restore, run_restore, split_statements, OnError, RestoreControl,
     RestoreError, RestoreOptions, RestoreOutcome, RestorePlan, RestoreProgress, RestoreResult,

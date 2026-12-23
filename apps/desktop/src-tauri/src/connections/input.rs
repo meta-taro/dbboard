@@ -44,6 +44,10 @@ pub(crate) enum KindInput {
     MySql {
         url: String,
     },
+    /// Dolt over the `MySQL` adapter (ADR-0191); same shape as `MySql`.
+    Dolt {
+        url: String,
+    },
     Neon {
         url: String,
     },
@@ -118,6 +122,9 @@ pub(crate) enum KindEditInput {
     },
     #[serde(rename = "mysql")]
     MySql {
+        url: Option<String>,
+    },
+    Dolt {
         url: Option<String>,
     },
     Neon {
@@ -214,6 +221,7 @@ pub(crate) fn to_add_draft(
         },
         KindInput::Postgres { url } => ConnectionKindDraft::Postgres { url },
         KindInput::MySql { url } => ConnectionKindDraft::MySql { url },
+        KindInput::Dolt { url } => ConnectionKindDraft::Dolt { url },
         KindInput::Neon { url } => ConnectionKindDraft::Neon { url },
         KindInput::Supabase { url } => ConnectionKindDraft::Supabase { url },
         KindInput::AuroraDsql { url } => ConnectionKindDraft::AuroraDsql { url },
@@ -302,6 +310,9 @@ pub(crate) fn to_edit_draft(
             url: secret_field(url),
         },
         KindEditInput::MySql { url } => ConnectionKindEditDraft::MySql {
+            url: secret_field(url),
+        },
+        KindEditInput::Dolt { url } => ConnectionKindEditDraft::Dolt {
             url: secret_field(url),
         },
         KindEditInput::Neon { url } => ConnectionKindEditDraft::Neon {
@@ -550,6 +561,49 @@ mod tests {
                 }
             ),
             "the emulator toggle wins over a typed credential"
+        );
+    }
+
+    /// The form sends `kind: "dolt"`; it must land on the Dolt draft in both
+    /// modes, not fall through to MySQL (ADR-0191).
+    #[test]
+    fn a_dolt_kind_maps_to_the_dolt_draft_when_adding_and_editing() {
+        let add: KindInput =
+            serde_json::from_value(serde_json::json!({ "kind": "dolt", "url": "mysql://r@h/db" }))
+                .expect("dolt add input parses");
+        let draft = to_add_draft(
+            "d".to_string(),
+            "D".to_string(),
+            add,
+            None,
+            false,
+            None,
+            MarkInput::default(),
+        );
+        assert!(
+            matches!(&draft.kind, ConnectionKindDraft::Dolt { url } if url == "mysql://r@h/db"),
+            "add must produce a Dolt draft"
+        );
+
+        let edit: KindEditInput =
+            serde_json::from_value(serde_json::json!({ "kind": "dolt", "url": null }))
+                .expect("dolt edit input parses");
+        let edited = to_edit_draft(
+            "D".to_string(),
+            edit,
+            SshEditInput::Keep,
+            None,
+            None,
+            MarkInput::default(),
+        );
+        assert!(
+            matches!(
+                edited.kind,
+                ConnectionKindEditDraft::Dolt {
+                    url: SecretField::Keep
+                }
+            ),
+            "a blank URL on edit keeps the stored one"
         );
     }
 

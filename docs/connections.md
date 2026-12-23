@@ -167,6 +167,14 @@ keyring_url_ref = "dbboard.shop-mysql.url"
 mcp_write       = true
 
 [[connections]]
+id              = "ledger-dolt"
+name            = "Ledger (Dolt)"
+kind            = "dolt"
+# Same shape as "mysql" and the same adapter; the discriminator labels it
+# "dolt". The Commits tab still comes from asking the server. See ADR-0191.
+keyring_url_ref = "dbboard.ledger-dolt.url"
+
+[[connections]]
 id                     = "aurora-dsql-iam-prod"
 name                   = "Aurora DSQL (IAM, prod)"
 kind                   = "aurora-dsql-iam"
@@ -362,7 +370,7 @@ can reach it through an **SSH tunnel**: dbboard opens a local port
 forward over SSH, then rewrites the connection URL's host/port to the
 local end of that forward before the adapter dials. The tunnel is a
 cross-cutting `ssh` sub-table on any connection whose `kind` supports it
-(`postgres`, `neon`, `supabase`, `aurora-dsql`, `mysql`, `redis`). The rest refuse
+(`postgres`, `neon`, `supabase`, `aurora-dsql`, `mysql`, `dolt`, `redis`). The rest refuse
 it rather than ignoring it, for three different reasons: `turso` is a
 local file and `d1`, `firestore` and `aurora-dsql-iam` are HTTPS APIs or
 mint their own endpoint, so none of them dial a `host:port` a forward

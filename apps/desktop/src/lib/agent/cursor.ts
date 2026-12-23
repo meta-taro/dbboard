@@ -5,6 +5,7 @@
 //
 // No framework and no `$lib` imports, so the end-to-end tests can bundle this
 // file alone and drive the very code the app runs.
+import { pickOption } from './choose';
 import { placeBubble, showMs } from './place';
 import type { ScreenStep } from './step';
 
@@ -84,14 +85,30 @@ export function findTarget(root: ParentNode, words: string): HTMLElement | null 
   return best?.el ?? null;
 }
 
+type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+
+const isField = (el: unknown): el is Field =>
+  el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
+
 /** A label stands for its field: typing "Search tables" means its input. */
-function fieldOf(el: HTMLElement): HTMLInputElement | HTMLTextAreaElement | null {
-  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return el;
-  if (el instanceof HTMLLabelElement) {
-    const control = el.control;
-    if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) return control;
+function fieldOf(el: HTMLElement): Field | null {
+  if (isField(el)) return el;
+  if (el instanceof HTMLLabelElement && isField(el.control)) return el.control;
+  return el.querySelector('input, textarea, select');
+}
+
+/** Choose the option `words` name, the way picking it from the menu would. */
+function choose(select: HTMLSelectElement, words: string, name: string): string {
+  const options = Array.from(select.options).map((o) => ({ label: o.text, value: o.value }));
+  const at = pickOption(options, words);
+  if (at === null) {
+    const offered = options.map((o) => o.label).join(', ');
+    throw new Error(`"${name}" has no option named "${words}"; it offers: ${offered}`);
   }
-  return el.querySelector('input, textarea');
+  select.selectedIndex = at;
+  select.dispatchEvent(new Event('input', { bubbles: true }));
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  return `chose "${options[at].label}" in "${name}"`;
 }
 
 /** Set a field the way typing would, so frameworks see the change. */
@@ -159,10 +176,11 @@ export class AgentCursor {
     }
     const field = fieldOf(el);
     if (!field) throw new Error(`"${name}" is not a field that can be typed into`);
-    if (field.disabled || field.readOnly) {
+    if (field.disabled || ('readOnly' in field && field.readOnly)) {
       throw new Error(`"${name}" is disabled right now, so nothing was typed`);
     }
     field.focus({ preventScroll: true });
+    if (field instanceof HTMLSelectElement) return choose(field, step.value, name);
     fill(field, step.value);
     return `typed ${[...step.value].length} characters into "${name}"`;
   }

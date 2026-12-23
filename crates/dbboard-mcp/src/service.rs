@@ -678,6 +678,9 @@ fn kind_label(kind: &ConnectionKind) -> &'static str {
         ConnectionKind::D1 { .. } => "d1",
         ConnectionKind::Postgres { .. } => "postgres",
         ConnectionKind::MySql { .. } => "mysql",
+        // Dolt takes MySQL's SQL; the label tells the agent it may also ask
+        // the `dolt_*` system tables for history (ADR-0191).
+        ConnectionKind::Dolt { .. } => "dolt",
         ConnectionKind::Neon { .. } => "neon",
         ConnectionKind::Supabase { .. } => "supabase",
         ConnectionKind::AuroraDsql { .. } => "aurora-dsql",
@@ -2298,6 +2301,12 @@ mod tests {
                 keyring_url_ref: "r".into()
             }),
             "postgres"
+        );
+        assert_eq!(
+            kind_label(&ConnectionKind::Dolt {
+                keyring_url_ref: "r".into()
+            }),
+            "dolt"
         );
         assert_eq!(
             kind_label(&ConnectionKind::AuroraDsqlIam {

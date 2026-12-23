@@ -61,9 +61,13 @@ so that what gets photographed is a connection the app made:
 | Kind | Turso / libSQL |
 | Database path | the `demo.db` written above |
 
-The OS keychain is **not** redirected by `DBBOARD_CONFIG_DIR`. It does not need
-to be: secrets are keyed by connection id, so a profile with its own ids has no
-entries to find. Nothing here has a secret anyway.
+The OS keychain stays the same keychain, but on macOS a profile chosen with
+`DBBOARD_CONFIG_DIR` keeps its secrets in an item of its own
+(`dbboard.all-secrets.profile-…`, ADR-0190), and never reads, rewrites or
+deletes the default profile's. Saving a demo connection with a password is
+therefore safe, and asks the keychain nothing about your real ones. On
+Windows and Linux secrets are keyed by connection id, so a profile with its
+own ids has no entries to find.
 
 ## Pick the directory before you launch, not after
 
