@@ -59,6 +59,12 @@ public API is the HTTP contract in
 
 ### Fixed
 
+- **A connection whose stored secret is gone can be repaired from its edit
+  form.** Saving with the password left blank keeps the stored one, and
+  when nothing was stored the save failed with *no secret stored for
+  reference*, so the one form that could fix the connection refused to.
+  Now a missing secret means there is no password to keep, and the
+  connection is saved as the form describes it.
 - **A second profile no longer touches the first one's keychain item on
   macOS** (ADR-0190). Since v0.27.0 every secret lives in one keychain item,
   and a profile chosen with `DBBOARD_CONFIG_DIR` used that same item: saving
