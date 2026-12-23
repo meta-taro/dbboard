@@ -61,6 +61,10 @@ public API is the HTTP contract in
 
 ### Fixed
 
+- **The Commits and Review tabs follow an edit or a reconnect.** Whether a
+  connection keeps history was asked once per connection id, so a
+  connection that could not connect, then was repaired from its edit form
+  or reconnected, showed no Commits tab until the app was restarted.
 - **A connection whose stored secret is gone can be repaired from its edit
   form.** Saving with the password left blank keeps the stored one, and
   when nothing was stored the save failed with *no secret stored for
