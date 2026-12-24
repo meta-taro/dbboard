@@ -347,14 +347,17 @@ function csp(page) {
   return page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1] ?? "";
 }
 
-test("the bootstrap names one measurement id, and both pages load it", () => {
+test("the bootstrap names one measurement id, and both pages load it deferred", () => {
   assert.match(MEASUREMENT_ID ?? "", /^G-[A-Z0-9]+$/);
+  assert.ok(
+    analytics.includes("https://www.googletagmanager.com/gtag/js?id=${MEASUREMENT_ID}"),
+    "analytics.js does not fetch gtag.js for its own id",
+  );
+  // Fetched from <head>, gtag.js cost the mobile score 21 points.
+  assert.match(analytics, /addEventListener\('load', loadLibrary/, "gtag.js must wait for the page to load");
   for (const [name, page, src] of [["index.html", html, "analytics.js"], ["ja/index.html", ja, "../analytics.js"]]) {
-    assert.ok(
-      page.includes(`https://www.googletagmanager.com/gtag/js?id=${MEASUREMENT_ID}`),
-      `${name} loads gtag.js for another id, or not at all`,
-    );
-    assert.ok(page.includes(`<script src="${src}"></script>`), `${name} does not load ${src}`);
+    assert.ok(page.includes(`<script defer src="${src}"></script>`), `${name} does not load ${src} deferred`);
+    assert.ok(!page.includes("googletagmanager.com/gtag/js"), `${name} fetches gtag.js itself, ahead of the page`);
   }
 });
 
@@ -367,8 +370,8 @@ test("the analytics scripts come after the CSP, which lets them run", () => {
     assert.doesNotMatch(scriptSrc, /'unsafe-inline'/, `${name}: inline script must stay refused`);
     // A meta CSP governs only what is parsed after it.
     assert.ok(
-      page.indexOf("Content-Security-Policy") < page.indexOf("googletagmanager.com/gtag/js"),
-      `${name} loads gtag.js before the policy that is meant to cover it`,
+      page.indexOf("Content-Security-Policy") < page.indexOf("analytics.js\"></script>"),
+      `${name} loads the analytics bootstrap before the policy that is meant to cover it`,
     );
   }
 });
