@@ -2,7 +2,7 @@
   "name": "@dbboard/desktop",
   "version": "0.33.0",
   "private": true,
-  "description": "dbboard desktop client (Tauri 2 + SvelteKit) over the shared Rust core crates.",
+  "description": "dbboard is a free, open-source desktop database client for Windows and macOS (Tauri 2 + SvelteKit over the shared Rust core crates).",
   "license": "MIT",
   "type": "module",
   "scripts": {

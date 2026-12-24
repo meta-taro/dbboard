@@ -7,8 +7,9 @@
 [![Download](https://img.shields.io/badge/Download-dbboard-2f81f7?style=for-the-badge)](https://meta-taro.github.io/dbboard/)
 [![Latest release](https://img.shields.io/github/v/release/meta-taro/dbboard?style=for-the-badge)](https://github.com/meta-taro/dbboard/releases/latest)
 
-**One window for every database you look after — and a safe way to let an AI
-agent read them.**
+**dbboard is a free, open-source desktop database client for Windows and
+macOS: one window for every database you look after, and a safe way to let an
+AI agent read them.**
 
 [![dbboard with a Postgres server open: databases, schemas and tables in the sidebar, and a JOIN that ran in the shop database with 180 rows in the grid](docs/screenshots/query-light.png)](https://meta-taro.github.io/dbboard/)
 
@@ -160,6 +161,10 @@ every release. The checksum is what you verify instead. For the same reason,
 macOS asks once after each update before dbboard may read your saved
 passwords from the keychain. Since v0.27 that is one prompt, not one per
 saved password ([ADR-0179](docs/decisions.md)).
+
+The download page counts its visits with Google Analytics, which sets
+cookies; the page says so at the bottom, with how to opt out. The app
+itself carries no analytics ([ADR-0195](docs/decisions.md)).
 
 ## Goals
 

@@ -1,0 +1,74 @@
+{
+  "site/index.html desktop": {
+    "counts": {
+      "critical": 0,
+      "serious": 0,
+      "moderate": 1,
+      "minor": 0
+    },
+    "overflow": 0,
+    "violations": [
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": [
+          "#analytics-note"
+        ]
+      }
+    ]
+  },
+  "site/index.html mobile": {
+    "counts": {
+      "critical": 0,
+      "serious": 0,
+      "moderate": 1,
+      "minor": 0
+    },
+    "overflow": 0,
+    "violations": [
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": [
+          "#analytics-note"
+        ]
+      }
+    ]
+  },
+  "site/ja/index.html desktop": {
+    "counts": {
+      "critical": 0,
+      "serious": 0,
+      "moderate": 1,
+      "minor": 0
+    },
+    "overflow": 0,
+    "violations": [
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": [
+          "#analytics-note"
+        ]
+      }
+    ]
+  },
+  "site/ja/index.html mobile": {
+    "counts": {
+      "critical": 0,
+      "serious": 0,
+      "moderate": 1,
+      "minor": 0
+    },
+    "overflow": 0,
+    "violations": [
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": [
+          "#analytics-note"
+        ]
+      }
+    ]
+  }
+}

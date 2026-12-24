@@ -1,7 +1,7 @@
 # dbboard
 
-> A desktop database client for serverless and distributed databases, and an
-> MCP server that lets an AI agent read those same databases. Engines:
+> dbboard is a free, open-source desktop database client for Windows and
+> macOS, and an MCP server that lets an AI agent read those same databases. Engines:
 > Turso/libSQL, Cloudflare D1, PostgreSQL, CockroachDB, Neon, Supabase,
 > AWS Aurora DSQL, MySQL/MariaDB (and Dolt, with its commit history), Cloud
 > Firestore, MongoDB, and the Redis-compatible stores (Redis, Valkey, Amazon
