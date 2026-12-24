@@ -16127,7 +16127,10 @@ its answer over the declared key. Editing still follows the declared key
 alone, so it stays off for XTDB.
 
 **Consequences.** On XTDB the Commits tab's per-row history and *Last
-changed by* open, keyed by `_id`. Dolt, MariaDB and Umbrachyx are
-unchanged, because they answer `None`. A history over a store with some
+changed by* open, keyed by `_id`. MariaDB answers too: it adds the
+period's end column to a versioned table's primary key, so the catalog
+declares `(id, row_end)` while blame and the diff name a row by `id`, and
+on screen *Last changed by* drew a key column that was never returned,
+shifting every column after it. Dolt and Umbrachyx answer `None`. A history over a store with some
 other row id can name it the same way without touching editing.
 

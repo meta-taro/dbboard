@@ -59,11 +59,15 @@
 
   // Ask each connection, and each database within it, once as it comes into
   // view. A Dolt server holds one history per database.
+  // `revision` moves when an edit or a reconnect may have changed the answer
+  // under the same id.
   $effect(() => {
+    void workspace.revision;
     void versioned.load(workspace.connectionId, workspace.database);
   });
 
   $effect(() => {
+    void workspace.revision;
     void review.load(workspace.connectionId);
   });
 

@@ -604,7 +604,9 @@ impl ConnectionAdmin {
     ///
     /// - [`ConfigError::NotFound`] if no entry has id `id`, or the entry's
     ///   kind stores no DSN.
-    /// - [`ConfigError::Secret`] if the keychain read fails.
+    /// - [`ConfigError::Secret`] if the keychain read fails. A secret that is
+    ///   simply not there is not a failure: there is no password to keep,
+    ///   and `url` is returned as it is.
     /// - [`ConfigError::DsnUnparseable`] if either the stored DSN or `url`
     ///   does not parse. Failing loudly beats saving the connection back
     ///   without its password.
@@ -612,7 +614,13 @@ impl ConnectionAdmin {
         let key_ref = self
             .dsn_key_ref(id)?
             .ok_or_else(|| ConfigError::NotFound(id.to_string()))?;
-        let stored = self.secrets.get(key_ref)?;
+        // Nothing stored means no password to keep: the connection could not
+        // connect anyway, and this save is what repairs it.
+        let stored = match self.secrets.get(key_ref) {
+            Ok(stored) => stored,
+            Err(SecretError::NotFound(_)) => return Ok(url.to_string()),
+            Err(e) => return Err(e.into()),
+        };
         with_password(url, &stored)
             .ok_or_else(|| ConfigError::DsnUnparseable { id: id.to_string() })
     }
@@ -6199,6 +6207,29 @@ mod tests {
             .dsn_with_stored_password("shop", "mysql://app@db:3306/shop?ssl-mode=disabled")
             .expect("graft");
         assert_eq!(merged, "mysql://app:hunter2@db:3306/shop?ssl-mode=disabled");
+    }
+
+    // A connection whose secret is gone (a wiped keychain, a profile moved to
+    // another machine) has no password to keep. Its edit form is how it gets
+    // repaired, so the URL the form built is saved as it is.
+    #[test]
+    fn dsn_with_stored_password_saves_the_url_as_given_when_nothing_is_stored() {
+        let (_dir, secrets, mut admin) = fresh_admin();
+        admin
+            .add(mysql_draft("shop", "mysql://app@db:3306/shop"))
+            .expect("add");
+        secrets.delete("dbboard.shop.url").expect("forget");
+
+        let merged = admin
+            .dsn_with_stored_password(
+                "shop",
+                "mysql://root@127.0.0.1:13307/demo?ssl-mode=disabled",
+            )
+            .expect("nothing to keep is not an error");
+        assert_eq!(
+            merged,
+            "mysql://root@127.0.0.1:13307/demo?ssl-mode=disabled"
+        );
     }
 
     // The strict half of the pair: silently saving a connection back without

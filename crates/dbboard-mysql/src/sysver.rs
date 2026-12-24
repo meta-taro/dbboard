@@ -523,6 +523,15 @@ impl HistoryReader for SystemVersionedHistory {
         let result = self.fetch(&blame_sql(&table)?, MAX_HISTORY_ROWS).await?;
         Ok(parse_blame(&table, &result))
     }
+
+    /// The primary key without the period's columns. MariaDB adds the end
+    /// column to a versioned table's primary key, so the catalog declares
+    /// `(id, row_end)` where a row is named by `id`: the panel would draw a
+    /// key column that blame never returns, and could not key a diff row.
+    async fn row_key(&self, table: &TableInfo) -> DbResult<Option<Vec<String>>> {
+        let key = self.table(table).await?.key;
+        Ok((!key.is_empty()).then_some(key))
+    }
 }
 
 #[cfg(test)]
