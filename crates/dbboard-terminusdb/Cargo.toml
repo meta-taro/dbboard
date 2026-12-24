@@ -1,0 +1,26 @@
+[package]
+name = "dbboard-terminusdb"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "TerminusDB adapter for dbboard (read-only, HTTP document API)."
+
+[dependencies]
+async-trait = { workspace = true }
+dbboard-core = { workspace = true }
+reqwest = { workspace = true }
+serde_json = { workspace = true }
+# Commit timestamps arrive as unix seconds; `time` (already in the workspace)
+# turns them into RFC 3339 text, which is how the other history sources print.
+time = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+wiremock = { workspace = true }
+
+[lints]
+workspace = true

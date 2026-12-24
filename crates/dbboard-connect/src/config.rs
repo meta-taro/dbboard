@@ -17,6 +17,7 @@ use dbboard_d1::D1Config;
 use dbboard_firestore::{FirestoreConfig, FirestoreCredentials};
 use dbboard_mongodb::MongoConfig;
 use dbboard_redis::RedisConfig;
+use dbboard_terminusdb::TerminusConfig;
 
 use crate::ssh::{resolved_ssh_from_env, ResolvedSsh, SshEnv};
 
@@ -161,6 +162,9 @@ pub enum BackendConfig {
         /// rewritten: every node is forwarded as the client reaches it.
         ssh: Option<ResolvedSsh>,
     },
+    /// A TerminusDB server over its HTTP API (ADR-0197). Carries the
+    /// password, so it is redacted in `Debug`.
+    TerminusDb(TerminusConfig),
 }
 
 impl BackendConfig {
@@ -198,6 +202,7 @@ impl fmt::Debug for BackendConfig {
             // The URI's authority carries the password.
             Self::MongoDb(_) => f.write_str("MongoDb(<redacted>)"),
             Self::Redis { .. } => f.write_str("Redis(<redacted>)"),
+            Self::TerminusDb(_) => f.write_str("TerminusDb(<redacted>)"),
         }
     }
 }
@@ -406,6 +411,10 @@ fn attach_env_ssh(backend: BackendConfig, env: &EnvSnapshot) -> Result<BackendCo
         BackendConfig::Firestore(_) => Err(ConfigError::SshUnsupportedKind {
             id: "env".to_string(),
             kind: "Firestore",
+        }),
+        BackendConfig::TerminusDb(_) => Err(ConfigError::SshUnsupportedKind {
+            id: "env".to_string(),
+            kind: "TerminusDB",
         }),
         // MongoDB does speak TCP, but a URI may list several hosts and
         // `mongodb+srv://` discovers a replica set from DNS. Rewriting one host
@@ -763,7 +772,32 @@ fn entry_to_backend(
             }))
         }
         ConnectionKind::Redis { .. } => redis_entry(entry, secrets),
+        ConnectionKind::TerminusDb { .. } => terminusdb_entry(entry, secrets),
     }
+}
+
+/// A TerminusDB entry (ADR-0197): every field inline but the password.
+fn terminusdb_entry(
+    entry: &ConnectionEntry,
+    secrets: &dyn SecretStore,
+) -> Result<BackendConfig, ConfigError> {
+    let ConnectionKind::TerminusDb {
+        base_url,
+        organization,
+        database,
+        user,
+        keyring_password_ref,
+    } = &entry.kind
+    else {
+        unreachable!("terminusdb_entry is only called for a TerminusDB entry");
+    };
+    Ok(BackendConfig::TerminusDb(TerminusConfig {
+        base_url: base_url.clone(),
+        organization: organization.clone(),
+        database: database.clone(),
+        user: user.clone(),
+        password: secrets.get(keyring_password_ref)?,
+    }))
 }
 
 fn redis_entry(
@@ -815,6 +849,10 @@ fn redis_backend(
         ssh,
     })
 }
+
+#[cfg(test)]
+#[path = "config_terminusdb_tests.rs"]
+mod terminusdb_tests;
 
 #[cfg(test)]
 mod tests {

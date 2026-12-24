@@ -175,6 +175,19 @@ kind            = "dolt"
 keyring_url_ref = "dbboard.ledger-dolt.url"
 
 [[connections]]
+id                   = "graph-terminusdb"
+name                 = "Graph (TerminusDB)"
+kind                 = "terminusdb"
+# Read-only over TerminusDB's HTTP API (ADR-0197). Plain http only for this
+# machine. `organization` defaults to "admin"; leave `database` out to list
+# the team's databases. Only the password is a secret.
+base_url             = "http://127.0.0.1:6363"
+organization         = "admin"
+database             = "shop"
+user                 = "admin"
+keyring_password_ref = "dbboard.graph-terminusdb.password"
+
+[[connections]]
 id                     = "aurora-dsql-iam-prod"
 name                   = "Aurora DSQL (IAM, prod)"
 kind                   = "aurora-dsql-iam"

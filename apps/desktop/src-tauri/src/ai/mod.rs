@@ -224,6 +224,8 @@ fn dialect_label_for_kind(kind: &ConnectionKind) -> Option<String> {
         ConnectionKind::MongoDb { .. } => "mongodb",
         // No SQL dialect either; commands, not statements.
         ConnectionKind::Redis { .. } => "redis",
+        // Document queries in JSON, not SQL (ADR-0197).
+        ConnectionKind::TerminusDb { .. } => "terminusdb",
     };
     dialect_for_adapter_id(adapter_id).map(|d| match d {
         SqlDialect::Sqlite => "sqlite".to_string(),

@@ -321,6 +321,24 @@ pub enum ConnectionKind {
         #[serde(default, skip_serializing_if = "RedisService::is_plain")]
         service: RedisService,
     },
+    /// A TerminusDB server (ADR-0197), reached over its HTTP API with basic
+    /// auth. Everything but the password is inline; the password lives only in
+    /// the keychain. `organization` is the team, `None` meaning `admin`;
+    /// `database` is `None` for a server-wide connection, which lists the
+    /// team's databases a level below it (ADR-0162).
+    ///
+    /// Spelled `TerminusDb` in Rust; the discriminator is pinned to
+    /// `kind = "terminusdb"` because `snake_case` would emit `terminus_db`.
+    #[serde(rename = "terminusdb")]
+    TerminusDb {
+        base_url: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        organization: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        database: Option<String>,
+        user: String,
+        keyring_password_ref: String,
+    },
 }
 
 /// Which Redis-compatible service a [`ConnectionKind::Redis`] entry is.
@@ -380,6 +398,7 @@ impl ConnectionKind {
             ConnectionKind::Firestore { .. } => "Firestore",
             ConnectionKind::MongoDb { .. } => "MongoDB",
             ConnectionKind::Redis { service, .. } => service.label(),
+            ConnectionKind::TerminusDb { .. } => "TerminusDB",
         }
     }
 
@@ -1028,6 +1047,53 @@ keyring_token_ref = "dbboard.prod-d1.token"
             ConnectionKind::D1 { base_url, .. } => assert!(base_url.is_none()),
             other => panic!("expected D1, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn parses_a_terminusdb_entry() {
+        let toml_src = r#"
+version = 1
+
+[[connections]]
+id                   = "graph"
+name                 = "Graph"
+kind                 = "terminusdb"
+base_url             = "http://127.0.0.1:6363"
+organization         = "team"
+database             = "shop"
+user                 = "admin"
+keyring_password_ref = "dbboard.graph.password"
+"#;
+        let file = ConnectionFile::parse(toml_src).expect("terminusdb entry parses");
+        assert_eq!(
+            file.connections[0].kind,
+            ConnectionKind::TerminusDb {
+                base_url: "http://127.0.0.1:6363".to_string(),
+                organization: Some("team".to_string()),
+                database: Some("shop".to_string()),
+                user: "admin".to_string(),
+                keyring_password_ref: "dbboard.graph.password".to_string(),
+            }
+        );
+        assert_eq!(file.connections[0].kind.adapter_label(), "TerminusDB");
+        assert!(!file.connections[0].kind.supports_ssh_tunnel());
+    }
+
+    /// A server-wide connection leaves both optional fields out of the file.
+    #[test]
+    fn a_terminusdb_entry_without_team_or_database_round_trips() {
+        let kind = ConnectionKind::TerminusDb {
+            base_url: "http://127.0.0.1:6363".to_string(),
+            organization: None,
+            database: None,
+            user: "admin".to_string(),
+            keyring_password_ref: "dbboard.graph.password".to_string(),
+        };
+        let written = toml::to_string(&kind).expect("serialises");
+        assert!(written.contains(r#"kind = "terminusdb""#), "{written}");
+        assert!(!written.contains("organization"), "{written}");
+        assert!(!written.contains("database"), "{written}");
+        assert!(!written.contains("password ="), "{written}");
     }
 
     #[test]

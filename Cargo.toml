@@ -16,6 +16,7 @@ members = [
     "crates/dbboard-mcp",
     "crates/dbboard-mongodb",
     "crates/dbboard-redis",
+    "crates/dbboard-terminusdb",
     "crates/dbboard-mysql",
     "crates/dbboard-openai",
     "crates/dbboard-postgres",
@@ -79,6 +80,10 @@ dbboard-mongodb = { path = "crates/dbboard-mongodb" }
 # Upstash. Read-only through an allowlist of commands *and* arguments, like
 # MongoDB, because RESP carries no hint of which commands write.
 dbboard-redis = { path = "crates/dbboard-redis" }
+# TerminusDB adapter (ADR-0197): a read-only client of TerminusDB's HTTP
+# document API. Like Firestore, read-only is structural — the crate builds no
+# request that writes — and the commit graph is read through `HistoryReader`.
+dbboard-terminusdb = { path = "crates/dbboard-terminusdb" }
 # SSH local-forward tunnel (ADR-0069): a pure-Rust SSH client (russh) that
 # opens a bastion-gated database's port on a loopback address so the ordinary
 # TCP adapters connect through it. Leaf crate — depends on russh + tokio only,

@@ -16207,3 +16207,99 @@ Deque's maintained binding, MPL-2.0) on both pages at desktop width and at
 uses. A critical or serious WCAG 2.2 AA violation fails the `site` job.
 Both packages are dev-only and never reach the published page's runtime;
 analytics and the GitHub API are stubbed out during the check.
+
+## ADR-0197 — TerminusDB as a read-only adapter over its document API (2026-12-25)
+
+**Context.** TerminusDB is a document graph database with git-like
+commits: every write is a commit with an author and a message, and any
+commit can be read back. It speaks no wire protocol dbboard already has,
+only its own HTTP API with basic auth, so it needs an adapter of its own
+(the roadmap's "New adapter"). Checked against TerminusDB 12.0.9.
+
+**Decision.**
+
+1. **Route.** A new crate, `dbboard-terminusdb`, over `reqwest`, shaped
+   like `dbboard-firestore`, the other REST adapter. It depends on
+   `dbboard-core` only, and adds no third-party crate (`time`, already in
+   the workspace, formats commit times).
+2. **Read-only by construction.** One `endpoint` module builds every URL,
+   and it can build only `GET` reads plus two `POST`s that do not write: the
+   document query, which always carries `X-HTTP-Method-Override: GET` (a
+   bare `POST` to `/api/document` inserts), and `/api/diff`, which computes a
+   patch and stores nothing. Unit tests prove no `PUT`, `DELETE`, bare
+   document `POST` or write API (`woql`, `branch`, `reset`, …) is
+   constructible. Names are pushed as path segments, so a `/` or `..` in a
+   database or document name is encoded rather than followed. As defence in
+   depth, a document query body may carry only `type`, `query`, `skip` and
+   `count`, so even with the override stripped it is not a valid document
+   to insert. Basic auth sends the password itself, so plain `http` is
+   accepted only for a loopback host, and credentials in the base URL are
+   refused rather than used.
+3. **Mapping.** A document class is a table (`schema: None`); subdocument,
+   abstract and enum classes are not, because they hold no documents of
+   their own. A document is a row; the columns are `@id`, the key fields,
+   then the remaining properties (inherited ones included) by name, typed as
+   the schema spells them (`xsd:integer`, `Optional<Address>`). Nested
+   values and booleans are `Value::Json`, as in Firestore. No column is
+   declared a primary key: this adapter cannot write, and a declared key is
+   what turns editing on (ADR-0193, ADR-0194). History names `@id` through
+   `HistoryReader::row_key` instead.
+4. **Query form.** The adapter's own native read, with no invented
+   language: a document query in JSON, `{"type": "Product", "query":
+   {"sku": "RG-1"}, "skip": 0, "count": 10}`. Because the app's "first rows"
+   action hands every kind without a form of its own
+   `SELECT * FROM "Class" LIMIT n;` (`browseQuery` in
+   `apps/desktop/src/lib/sql/build.ts`), that exact statement is also
+   accepted, as a class read; any other SQL is refused with the JSON form to
+   use. When the adapter is wired in, the app can send the JSON form for this
+   kind instead, and the fallback stays harmless.
+5. **Configuration.** A base URL, an organisation (default `admin`), an
+   optional database, a user and a password. Without a database the
+   connection is server-wide, like an account-wide D1 connection:
+   `list_databases` lists the organisation's databases from `/api/db` and
+   `list_tables` is empty.
+6. **History.** The commit log is `/api/log` (hash = identifier, author,
+   message, and the unix-seconds timestamp as RFC 3339 UTC; TerminusDB keeps
+   no email). A diff is `/api/diff` between two commit identifiers, kept to
+   documents of the class: an insert or delete carries its document; a
+   change carries only a patch, so the document is read at both commits and
+   compared like every other history source, except that subdocument `@id`s
+   are ignored — replacing a document re-keys random-keyed subdocuments even
+   when their content is the same. A row's history is `/api/history?id=`
+   with the document read at each commit; a commit that deleted it holds no
+   version and is left out. Blame is the newest commit in each current
+   document's history. Commit identifiers are checked to be alphanumeric
+   before they reach a URL.
+7. **Bounds.** Some of these cost one request per document, so each is
+   capped: a diff reads back at most 100 changed documents and refuses a
+   larger one rather than issuing hundreds of requests; a row history reads
+   at most 100 versions; blame answers for the first 100 documents of a
+   class by `@id`; a query is capped at `MAX_RESULT_ROWS` like every adapter.
+
+**Alternatives.**
+
+- **WOQL.** TerminusDB's own query language, and the most expressive way
+  to read it. Rejected for the query editor because the same request that
+  reads can insert, update and delete documents; accepting it would mean a
+  classifier over WOQL's JSON-LD, the kind of parser ADR-0091 avoided for
+  Firestore. A WOQL object is recognised by its `@type` keys and refused by
+  name.
+- **The GraphQL endpoint.** Read-only queries are possible, but mutations
+  travel the same endpoint, so it has the same problem as WOQL, and its
+  types are generated per schema, which says less than the schema graph
+  read here directly.
+
+**Consequences.** TerminusDB databases can be listed, browsed, queried and
+their commit history read through the ordinary adapter and history
+traits, with a live test (`tests/terminusdb_live.rs`, skipped unless
+`DBBOARD_TERMINUSDB_URL` is set) that creates a throwaway database, writes
+four commits and checks every path against a real server. A diff over more
+than 100 changed documents of one class is refused, and blame on a large
+class covers its first 100 documents only.
+
+**Not yet done.** The adapter is not in the connection list: no
+`kind = "terminusdb"` in `dbboard-config`, no factory arm in
+`dbboard-connect`, no MCP or UI wiring, and no JSON browse form for this
+kind in the app. Branches other than `main`, and diffs between branches,
+are not read.
+

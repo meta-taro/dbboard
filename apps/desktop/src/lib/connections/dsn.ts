@@ -81,6 +81,9 @@ const NON_DSN_KINDS: readonly ConnectionKind[] = [
   'memorydb',
   'elasticache',
   'upstash',
+  // TerminusDB (ADR-0197): an HTTP server URL with the user and password in
+  // boxes of their own, never a DSN.
+  'terminusdb',
 ] as const;
 
 export function usesDsnFields(kind: ConnectionKind): boolean {

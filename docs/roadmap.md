@@ -27,7 +27,7 @@ below is left as it was written.
 | MariaDB system-versioned tables | In progress | Live test against MariaDB 11.4 passes; the Commits tab is to be seen on screen |
 | XTDB: is the pg-wire adapter enough? | Done, off screen | No: checked against XTDB 2.2.1 through the Postgres adapter (ADR-0192). Browsing and plain queries work; the read-only path, keys, indexes, DDL, the database list and history do not |
 | XTDB: its own flavor of the Postgres adapter | Done, off screen | ADR-0193. Unit tests for detection, the read-only preamble, the capabilities, the temporal-clause check and every history SQL builder and parser; `tests/xtdb_live.rs` against XTDB 2.2.1 for the browse, agent-read and history paths. A row's history and *Last changed by* name the row by `_id`, which the history reports as its row key while the structure view still reports none (ADR-0194). Not yet seen on screen |
-| TerminusDB | Left | New adapter |
+| TerminusDB | Done, off screen | ADR-0197. Unit tests for every endpoint, parser and the form; `tests/terminusdb_live.rs` against TerminusDB 12.0.9 for browse, document queries, log, diff, row history and blame. In the connection list and MCP; not yet seen on screen |
 | Datomic | Left | New adapter, read-only |
 | Umbrachyx: read-only history and review | Done | v0.22.x–v0.25.1, Commits and Review tabs (ADR-0170, ADR-0176) |
 | Redis-compatible stores, read-only | Done | v0.22.0, key browser |

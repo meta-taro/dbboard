@@ -311,6 +311,10 @@ fn kind_keyring_refs_mut(kind: &mut ConnectionKind) -> Vec<&mut String> {
             keyring_secret_key_ref,
             ..
         } => vec![keyring_secret_key_ref],
+        ConnectionKind::TerminusDb {
+            keyring_password_ref,
+            ..
+        } => vec![keyring_password_ref],
         ConnectionKind::Firestore {
             keyring_service_account_ref,
             ..

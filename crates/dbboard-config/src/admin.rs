@@ -43,6 +43,8 @@ use crate::store::{
 };
 
 mod repair;
+#[cfg(test)]
+mod terminusdb_tests;
 
 /// User-supplied draft for **adding** a new connection.
 ///
@@ -191,6 +193,15 @@ pub enum ConnectionKindDraft {
         url: String,
         cluster: bool,
         service: RedisService,
+    },
+    /// A TerminusDB server (ADR-0197). Only the password reaches the
+    /// keychain; the URL, team, database and user are plain settings.
+    TerminusDb {
+        base_url: String,
+        organization: Option<String>,
+        database: Option<String>,
+        user: String,
+        password: String,
     },
 }
 
@@ -351,6 +362,15 @@ pub enum ConnectionKindEditDraft {
         url: SecretField,
         cluster: bool,
         service: RedisService,
+    },
+    /// TerminusDB (ADR-0197). A connection always has a password, so two
+    /// states are enough.
+    TerminusDb {
+        base_url: String,
+        organization: Option<String>,
+        database: Option<String>,
+        user: String,
+        password: SecretField,
     },
 }
 
@@ -1482,6 +1502,13 @@ impl ConnectionAdmin {
                 },
                 draft @ ConnectionKindEditDraft::Redis { .. },
             ) => self.apply_redis_edit(id, keyring_url_ref, draft, &mut applied)?,
+            (
+                ConnectionKind::TerminusDb {
+                    keyring_password_ref,
+                    ..
+                },
+                draft @ ConnectionKindEditDraft::TerminusDb { .. },
+            ) => self.apply_terminusdb_edit(id, keyring_password_ref, draft, &mut applied)?,
             (_, _) => {
                 return Err(ConfigError::KindMismatch { id: id.to_string() });
             }
@@ -1512,6 +1539,36 @@ impl ConnectionAdmin {
                 keyring_url_ref,
                 cluster,
                 service,
+            }
+        })
+    }
+
+    /// The TerminusDB arm of [`Self::apply_update_kind`], lifted out for
+    /// length alone, like the D1 arm below.
+    fn apply_terminusdb_edit(
+        &self,
+        id: &str,
+        existing_ref: &str,
+        draft: ConnectionKindEditDraft,
+        applied: &mut Vec<AppliedSecretWrite>,
+    ) -> Result<ConnectionKind, ConfigError> {
+        let ConnectionKindEditDraft::TerminusDb {
+            base_url,
+            organization,
+            database,
+            user,
+            password,
+        } = draft
+        else {
+            return Err(ConfigError::KindMismatch { id: id.to_string() });
+        };
+        self.apply_secret_edit(existing_ref, password, applied, |keyring_password_ref| {
+            ConnectionKind::TerminusDb {
+                base_url,
+                organization,
+                database,
+                user,
+                keyring_password_ref,
             }
         })
     }
@@ -2024,6 +2081,10 @@ fn keyring_refs_in(kind: &ConnectionKind) -> Vec<String> {
             keyring_secret_key_ref,
             ..
         } => vec![keyring_secret_key_ref.clone()],
+        ConnectionKind::TerminusDb {
+            keyring_password_ref,
+            ..
+        } => vec![keyring_password_ref.clone()],
         ConnectionKind::Firestore {
             keyring_service_account_ref,
             ..
@@ -2071,6 +2132,33 @@ fn url_backed_add(
     secret_backed_add(id, "url", url, build)
 }
 
+/// The TerminusDB arm of [`build_kind_for_add`], lifted out for length alone.
+/// Only the password reaches the keychain (ADR-0197).
+fn terminusdb_add(
+    id: &str,
+    draft: ConnectionKindDraft,
+) -> (ConnectionKind, Vec<PendingSecretWrite>) {
+    let ConnectionKindDraft::TerminusDb {
+        base_url,
+        organization,
+        database,
+        user,
+        password,
+    } = draft
+    else {
+        unreachable!("terminusdb_add is only called for a TerminusDB draft");
+    };
+    secret_backed_add(id, "password", password, |keyring_password_ref| {
+        ConnectionKind::TerminusDb {
+            base_url,
+            organization,
+            database,
+            user,
+            keyring_password_ref,
+        }
+    })
+}
+
 fn build_kind_for_add(
     id: &str,
     draft: ConnectionKindDraft,
@@ -2096,6 +2184,7 @@ fn build_kind_for_add(
             base_url,
             keyring_token_ref,
         }),
+        draft @ ConnectionKindDraft::TerminusDb { .. } => terminusdb_add(id, draft),
         ConnectionKindDraft::Postgres { url } => url_backed_add(id, url, |keyring_url_ref| {
             ConnectionKind::Postgres { keyring_url_ref }
         }),

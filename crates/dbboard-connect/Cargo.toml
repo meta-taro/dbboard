@@ -22,6 +22,7 @@ dbboard-d1 = { path = "../dbboard-d1" }
 dbboard-firestore = { path = "../dbboard-firestore" }
 dbboard-mongodb = { path = "../dbboard-mongodb" }
 dbboard-redis = { path = "../dbboard-redis" }
+dbboard-terminusdb = { path = "../dbboard-terminusdb" }
 dbboard-mysql = { path = "../dbboard-mysql" }
 dbboard-postgres = { path = "../dbboard-postgres" }
 dbboard-turso = { path = "../dbboard-turso" }

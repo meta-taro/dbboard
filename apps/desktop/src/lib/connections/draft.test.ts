@@ -489,6 +489,7 @@ describe('CONNECTION_KINDS', () => {
       'aurora_dsql_iam',
       'firestore',
       'mongodb',
+      'terminusdb',
       'redis',
       'valkey',
       'memorydb',
