@@ -31,6 +31,9 @@ export type ConnectionKind =
   | 'aurora_dsql_iam'
   | 'firestore'
   | 'mongodb'
+  // TerminusDB (ADR-0197): a server URL, team, optional database, user and
+  // password, read-only over its HTTP API.
+  | 'terminusdb'
   // Redis-compatible stores (ADR-0166). Five entries in the picker, one kind on
   // the backend (`redis`): the service is a label and a set of defaults.
   | RedisService;
@@ -72,6 +75,7 @@ export const CONNECTION_KINDS: readonly ConnectionKind[] = [
   'aurora_dsql_iam',
   'firestore',
   'mongodb',
+  'terminusdb',
   ...REDIS_SERVICES,
 ] as const;
 
@@ -99,7 +103,11 @@ export type FormField =
   | 'region'
   | 'username'
   | 'access_key_id'
-  | 'secret_access_key';
+  | 'secret_access_key'
+  // TerminusDB (ADR-0197). `base_url`, `database` and `username` above are
+  // shared; the team and the password are this kind's alone.
+  | 'organization'
+  | 'password';
 
 // Kinds that can front an SSH tunnel (ADR-0069): the TCP/URL-bearing engines.
 // Turso (embedded/libSQL HTTP) and D1 (HTTP) have no host:port to forward, so
@@ -184,6 +192,8 @@ export interface ConnectionForm extends DsnParts {
   username: string;
   access_key_id: string;
   secret_access_key: string; // secret
+  organization: string; // terminusdb (optional, blank = admin)
+  password: string; // terminusdb secret
   // Firestore only (ADR-0093): connect to the local emulator, which has no
   // credential at all. Distinct from a blank `service_account`, which on edit
   // means "keep the stored one" — so the choice needs its own flag, exactly as
@@ -288,6 +298,14 @@ export type EditFields = (
   // Only the explicit database name comes back; the URI is the secret
   // (ADR-0096). `null` means the URI's path names it.
   | { kind: 'mongodb'; database: string | null }
+  // Everything but the password, which stays in the keychain (ADR-0197).
+  | {
+      kind: 'terminusdb';
+      base_url: string;
+      organization: string | null;
+      database: string | null;
+      user: string;
+    }
   // The URL is the secret (ADR-0166); the two settings beside it come back so
   // the form opens on the service and mode it was saved with.
   | { kind: 'redis'; cluster: boolean; service: RedisService }
@@ -346,6 +364,8 @@ export function emptyForm(): ConnectionForm {
     username: '',
     access_key_id: '',
     secret_access_key: '',
+    organization: '',
+    password: '',
     use_emulator: false,
     cluster: false,
     use_url: false,
@@ -481,6 +501,14 @@ export function formForEdit(id: string, name: string, fields: EditFields): Conne
       };
     case 'mongodb':
       return { ...base, database: fields.database ?? '' };
+    case 'terminusdb':
+      return {
+        ...base,
+        base_url: fields.base_url,
+        organization: fields.organization ?? '',
+        database: fields.database ?? '',
+        username: fields.user,
+      };
     // One backend kind opens as whichever of the five services it was saved as.
     case 'redis':
       return { ...base, kind: fields.service, cluster: fields.cluster };
@@ -532,6 +560,8 @@ export function fieldsForKind(kind: ConnectionKind): FormField[] {
       return ['project_id', 'database_id', 'base_url', 'service_account'];
     case 'mongodb':
       return ['uri', 'database'];
+    case 'terminusdb':
+      return ['base_url', 'organization', 'database', 'username', 'password'];
     case 'redis':
     case 'valkey':
     case 'memorydb':
@@ -564,6 +594,9 @@ function optionalFields(kind: ConnectionKind): readonly FormField[] {
   // A blank D1 id means the account: every database the token can read
   // (ADR-0188).
   if (kind === 'd1') return ['base_url', 'database_id'] as const;
+  // TerminusDB needs its server, so `base_url` is required here; a blank team
+  // is `admin`, and a blank database lists the team's databases (ADR-0162).
+  if (kind === 'terminusdb') return ['organization', 'database'] as const;
   return ['base_url'] as const;
 }
 
@@ -582,6 +615,8 @@ export function secretFields(kind: ConnectionKind): FormField[] {
       return ['service_account'];
     case 'mongodb':
       return ['uri'];
+    case 'terminusdb':
+      return ['password'];
     // The URL carries the ACL user's password.
     case 'redis':
     case 'valkey':
@@ -813,6 +848,8 @@ export function buildKindInput(form: ConnectionForm): Record<string, unknown> {
     case 'elasticache':
     case 'upstash':
       return redisInput(form, clean(form.url));
+    case 'terminusdb':
+      return terminusInput(form, form.password);
     case 'aurora_dsql_iam':
       return {
         kind: 'aurora_dsql_iam',
@@ -841,6 +878,20 @@ function redisInput(form: ConnectionForm, url: string | null): Record<string, un
     url,
     cluster: form.cluster || alwaysCluster(form.kind),
     service: form.kind,
+  };
+}
+
+// Shared by add and edit so the two cannot drift: only the password differs,
+// and on edit a blank one is `null`, which keeps the stored password.
+function terminusInput(form: ConnectionForm, password: string | null): Record<string, unknown> {
+  return {
+    kind: 'terminusdb',
+    base_url: clean(form.base_url),
+    // Blank means the defaults, not a team or database literally named "".
+    organization: blank(form.organization) ? null : clean(form.organization),
+    database: blank(form.database) ? null : clean(form.database),
+    user: clean(form.username),
+    password,
   };
 }
 
@@ -908,6 +959,8 @@ export function buildKindEditInput(form: ConnectionForm): Record<string, unknown
     case 'elasticache':
     case 'upstash':
       return redisInput(form, blank(form.url) ? null : clean(form.url));
+    case 'terminusdb':
+      return terminusInput(form, blank(form.password) ? null : form.password);
     case 'postgres':
     case 'mysql':
     case 'dolt':

@@ -20,6 +20,7 @@ const SECRET_LABELS: Record<string, string> = {
   secret_key: 'conn-repair-secret-secret_key',
   ssh_password: 'conn-repair-secret-ssh_password',
   ssh_passphrase: 'conn-repair-secret-ssh_passphrase',
+  password: 'conn-repair-secret-password',
 };
 
 export interface CopyForm {
