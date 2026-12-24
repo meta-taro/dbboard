@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- One page. It exists so a search engine has something to discover the site
-     with besides an inbound link. -->
+<!-- Both language versions. It exists so a search engine has something to
+     discover the site with besides an inbound link; GitHub Pages serves a
+     project site under the account's domain, so this is the one way in
+     that the project controls. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://meta-taro.github.io/dbboard/</loc>
+    <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>https://meta-taro.github.io/dbboard/ja/</loc>
     <changefreq>weekly</changefreq>
   </url>
 </urlset>

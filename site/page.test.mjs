@@ -332,3 +332,65 @@ test("keyboard focus is always visible", () => {
 test("the reduced-motion setting stops movement", () => {
   assert.match(html, /@media \(prefers-reduced-motion: reduce\)/);
 });
+
+// --- Analytics (ADR-0195) ---------------------------------------------------
+//
+// Measurement is one property across every page, so a page that carries a
+// different id, or none, is a page whose visits are silently missing. The
+// CSP is the other half: a gtag tag the policy blocks loads nothing and says
+// so only in a console. And a page that measures says so.
+
+const analytics = readFileSync(join(HERE, "analytics.js"), "utf8");
+const MEASUREMENT_ID = analytics.match(/MEASUREMENT_ID = '([^']+)'/)?.[1];
+
+function csp(page) {
+  return page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1] ?? "";
+}
+
+test("the bootstrap names one measurement id, and both pages load it", () => {
+  assert.match(MEASUREMENT_ID ?? "", /^G-[A-Z0-9]+$/);
+  for (const [name, page, src] of [["index.html", html, "analytics.js"], ["ja/index.html", ja, "../analytics.js"]]) {
+    assert.ok(
+      page.includes(`https://www.googletagmanager.com/gtag/js?id=${MEASUREMENT_ID}`),
+      `${name} loads gtag.js for another id, or not at all`,
+    );
+    assert.ok(page.includes(`<script src="${src}"></script>`), `${name} does not load ${src}`);
+  }
+});
+
+test("the analytics scripts come after the CSP, which lets them run", () => {
+  for (const [name, page] of [["index.html", html], ["ja/index.html", ja]]) {
+    const policy = csp(page);
+    assert.match(policy, /script-src 'self' https:\/\/www\.googletagmanager\.com;/, `${name}: script-src`);
+    assert.match(policy, /connect-src [^;]*https:\/\/\*\.google-analytics\.com/, `${name}: connect-src`);
+    const scriptSrc = policy.split(";").find((d) => d.trim().startsWith("script-src")) ?? "";
+    assert.doesNotMatch(scriptSrc, /'unsafe-inline'/, `${name}: inline script must stay refused`);
+    // A meta CSP governs only what is parsed after it.
+    assert.ok(
+      page.indexOf("Content-Security-Policy") < page.indexOf("googletagmanager.com/gtag/js"),
+      `${name} loads gtag.js before the policy that is meant to cover it`,
+    );
+  }
+});
+
+test("both pages prove ownership to Search Console with the same token", () => {
+  const token = (page) => page.match(/<meta name="google-site-verification" content="([^"]+)"/)?.[1];
+  assert.ok(token(html), "index.html has no Search Console token");
+  assert.equal(token(ja), token(html));
+});
+
+test("both pages say they measure, and how to stop it", () => {
+  for (const [name, page] of [["index.html", html], ["ja/index.html", ja]]) {
+    const note = page.match(/<p id="analytics-note"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? "";
+    assert.match(note, /Google/, `${name} does not name the analytics it uses`);
+    assert.match(note, /Cookie|cookies/, `${name} does not mention cookies`);
+    assert.ok(note.includes("https://tools.google.com/dlpage/gaoptout"), `${name} gives no way to opt out`);
+  }
+});
+
+test("the sitemap lists both language versions", () => {
+  const sitemap = readFileSync(join(HERE, "sitemap.xml"), "utf8");
+  for (const url of ["https://meta-taro.github.io/dbboard/", "https://meta-taro.github.io/dbboard/ja/"]) {
+    assert.ok(sitemap.includes(`<loc>${url}</loc>`), `${url} is missing from sitemap.xml`);
+  }
+});

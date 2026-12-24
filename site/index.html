@@ -29,11 +29,18 @@
   <meta property="og:image:height" content="860">
   <meta property="og:image:alt" content="dbboard running a JOIN across two tables, with 119 rows in the result grid.">
   <meta name="twitter:card" content="summary_large_image">
-  <!-- Defense-in-depth (ADR-0047): scripts are same-origin only (no inline
-       script is allowed, so an injected one cannot run), network egress is
-       pinned to the GitHub Releases API, and there is no base/form surface.
-       GitHub Pages can't set response headers, so this rides as a meta tag. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://api.github.com; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <!-- Defense-in-depth (ADR-0047): no inline script is allowed, so an
+       injected one cannot run; scripts are same-origin plus the one host
+       gtag.js comes from, and network egress is the GitHub Releases API plus
+       Google Analytics (ADR-0195). There is no base/form surface. GitHub
+       Pages can't set response headers, so this rides as a meta tag. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.googletagmanager.com; connect-src https://api.github.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' https://*.google-analytics.com https://*.googletagmanager.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <!-- Search Console ownership, and Google Analytics 4 (ADR-0195). The
+       bootstrap is a same-origin file because the CSP refuses inline
+       script; the page says what is measured in its footer. -->
+  <meta name="google-site-verification" content="rkE2Mg0ghcZ-H_UVv6_2hvQBgS3XpRj09SdzxDdAQlQ" />
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-NQTG8SG4W4"></script>
+  <script src="analytics.js"></script>
   <!-- Structured data (ADR-0171). Data blocks are not executed, so the
        CSP's script-src does not apply to them. The FAQPage repeats the
        visible FAQ below word for word; page.test.mjs holds them equal. -->
@@ -521,6 +528,7 @@ claude mcp add dbboard --scope user -- "$HOME/.local/bin/dbboard-mcp"</pre>
       <a href="https://github.com/meta-taro/dbboard">Source on GitHub</a>
       <a href="https://github.com/meta-taro/dbboard#readme">Docs</a>
     </footer>
+    <p id="analytics-note" class="note">This page uses Google Analytics to count visits and see where they come from, which sets cookies in your browser. Nothing you type is sent, and the app itself carries no analytics. To stop it, block cookies for this site or install Google's <a href="https://tools.google.com/dlpage/gaoptout">opt-out add-on</a>.</p>
   </div>
 
   <!-- A module so the pure helpers can be unit-tested; still

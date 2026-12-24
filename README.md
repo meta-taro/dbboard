@@ -161,6 +161,10 @@ macOS asks once after each update before dbboard may read your saved
 passwords from the keychain. Since v0.27 that is one prompt, not one per
 saved password ([ADR-0179](docs/decisions.md)).
 
+The download page counts its visits with Google Analytics, which sets
+cookies; the page says so at the bottom, with how to opt out. The app
+itself carries no analytics ([ADR-0195](docs/decisions.md)).
+
 ## Goals
 
 - **Performance first** — Rust core; the UI is a WebView shell over it, not a
