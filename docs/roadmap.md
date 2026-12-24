@@ -24,7 +24,7 @@ below is left as it was written.
 | Dolt: read-only history | Done | v0.21.0, Commits tab |
 | Dolt: its own entry in the connection list | Done, off screen | ADR-0191. Unit tests for `kind = "dolt"` parsing, add/edit/delete, scoping, the `"dolt"` adapter id and contract drift, the form in both modes, and a live test against a throwaway Dolt server |
 | Dolt: commit, branch checkout, merge | Left | Each needs its permission design first (ADR-0087) |
-| MariaDB system-versioned tables | In progress | Live test against MariaDB 11.4 passes; the Commits tab is to be seen on screen |
+| MariaDB system-versioned tables | Done | v0.34.0, Commits tab: the versioned table listed in the sidebar, the log of instants, the diff, a row's history and *Last changed by* |
 | XTDB: is the pg-wire adapter enough? | Done, off screen | No: checked against XTDB 2.2.1 through the Postgres adapter (ADR-0192). Browsing and plain queries work; the read-only path, keys, indexes, DDL, the database list and history do not |
 | XTDB: its own flavor of the Postgres adapter | Done, off screen | ADR-0193. Unit tests for detection, the read-only preamble, the capabilities, the temporal-clause check and every history SQL builder and parser; `tests/xtdb_live.rs` against XTDB 2.2.1 for the browse, agent-read and history paths. A row's history and *Last changed by* name the row by `_id`, which the history reports as its row key while the structure view still reports none (ADR-0194). Not yet seen on screen |
 | TerminusDB | Done, off screen | ADR-0197. Unit tests for every endpoint, parser and the form; `tests/terminusdb_live.rs` against TerminusDB 12.0.9 for browse, document queries, log, diff, row history and blame. In the connection list and MCP; not yet seen on screen |
@@ -55,7 +55,6 @@ slot — it never holds a release, and slots are not renumbered when it moves.
 
 | Version | Headline | What it carries |
 |---|---|---|
-| **v0.34** | History of MariaDB system-versioned tables | The Commits tab on a MariaDB connection whose login can see a table created `WITH SYSTEM VERSIONING` ([ADR-0189](decisions.md)): the log of instants at which rows changed, a diff between two of them, one row's past values and when each current row became current. |
 | **v1.0** | The HTTP contract freezes | Not a feature release. `docs/api-contract.md` becomes the public API for SemVer ([ADR-0011](decisions.md)): #161 settled — it did not reproduce on 0.17.0 in the environment the report names (issue 0021 gate 1), which is not the same as fixed and is recorded as such; the contract mirrored to `dbboard-web`; sheets 001–003 executed by a person. |
 
 New adapters (DuckDB, SQL Server, Redis/Valkey, ClickHouse,
