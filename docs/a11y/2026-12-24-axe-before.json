@@ -1,0 +1,286 @@
+{
+  "https://meta-taro.github.io/dbboard/ desktop": {
+    "counts": {
+      "critical": 0,
+      "serious": 1,
+      "moderate": 37,
+      "minor": 0
+    },
+    "overflow": 0,
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "nodes": [
+          "html"
+        ]
+      },
+      {
+        "id": "link-in-text-block",
+        "impact": "serious",
+        "nodes": [
+          "h3 > a"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": [
+          ".hero",
+          ".cta",
+          "h2:nth-child(4)",
+          "figure:nth-child(5)",
+          "figure:nth-child(6)",
+          ".meta:nth-child(7)",
+          ".wrap > h3:nth-child(8)",
+          ".wrap > p:nth-child(9)",
+          ".wrap > p:nth-child(10)",
+          ".wrap > p:nth-child(11)",
+          "h3:nth-child(12)",
+          "p:nth-child(13)",
+          "p:nth-child(14)",
+          "h3:nth-child(15)",
+          "p:nth-child(16)",
+          "h3:nth-child(17)",
+          "p:nth-child(18)",
+          "h3:nth-child(19)",
+          "p:nth-child(20)",
+          "h2:nth-child(22)",
+          "p:nth-child(23)",
+          "pre:nth-child(24)",
+          "h2:nth-child(26)",
+          "p:nth-child(27)",
+          "p:nth-child(28)",
+          "p:nth-child(29)",
+          "pre:nth-child(30)",
+          ".meta:nth-child(31)",
+          "h2:nth-child(32)",
+          ".pair",
+          "p:nth-child(34)",
+          ".meta:nth-child(35)",
+          "h2:nth-child(36)",
+          ".wrap > .note",
+          "#roadmap",
+          "#faq"
+        ]
+      }
+    ]
+  },
+  "https://meta-taro.github.io/dbboard/ mobile": {
+    "counts": {
+      "critical": 0,
+      "serious": 3,
+      "moderate": 37,
+      "minor": 0
+    },
+    "overflow": 0,
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "nodes": [
+          "html"
+        ]
+      },
+      {
+        "id": "link-in-text-block",
+        "impact": "serious",
+        "nodes": [
+          "h3 > a"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": [
+          ".hero",
+          ".cta",
+          "h2:nth-child(4)",
+          "figure:nth-child(5)",
+          "figure:nth-child(6)",
+          ".meta:nth-child(7)",
+          ".wrap > h3:nth-child(8)",
+          ".wrap > p:nth-child(9)",
+          ".wrap > p:nth-child(10)",
+          ".wrap > p:nth-child(11)",
+          "h3:nth-child(12)",
+          "p:nth-child(13)",
+          "p:nth-child(14)",
+          "h3:nth-child(15)",
+          "p:nth-child(16)",
+          "h3:nth-child(17)",
+          "p:nth-child(18)",
+          "h3:nth-child(19)",
+          "p:nth-child(20)",
+          "h2:nth-child(22)",
+          "p:nth-child(23)",
+          "pre:nth-child(24)",
+          "h2:nth-child(26)",
+          "p:nth-child(27)",
+          "p:nth-child(28)",
+          "p:nth-child(29)",
+          "pre:nth-child(30)",
+          ".meta:nth-child(31)",
+          "h2:nth-child(32)",
+          ".pair",
+          "p:nth-child(34)",
+          ".meta:nth-child(35)",
+          "h2:nth-child(36)",
+          ".wrap > .note",
+          "#roadmap",
+          "#faq"
+        ]
+      },
+      {
+        "id": "scrollable-region-focusable",
+        "impact": "serious",
+        "nodes": [
+          "pre:nth-child(24)",
+          "pre:nth-child(30)"
+        ]
+      }
+    ]
+  },
+  "https://meta-taro.github.io/dbboard/ja/ desktop": {
+    "counts": {
+      "critical": 0,
+      "serious": 1,
+      "moderate": 37,
+      "minor": 0
+    },
+    "overflow": 0,
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "nodes": [
+          "html"
+        ]
+      },
+      {
+        "id": "link-in-text-block",
+        "impact": "serious",
+        "nodes": [
+          "h3 > a"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": [
+          ".hero",
+          ".cta",
+          "h2:nth-child(4)",
+          "figure:nth-child(5)",
+          "figure:nth-child(6)",
+          ".meta:nth-child(7)",
+          ".wrap > h3:nth-child(8)",
+          ".wrap > p:nth-child(9)",
+          ".wrap > p:nth-child(10)",
+          ".wrap > p:nth-child(11)",
+          "h3:nth-child(12)",
+          "p:nth-child(13)",
+          "p:nth-child(14)",
+          "h3:nth-child(15)",
+          "p:nth-child(16)",
+          "h3:nth-child(17)",
+          "p:nth-child(18)",
+          "h3:nth-child(19)",
+          "p:nth-child(20)",
+          "h2:nth-child(22)",
+          "p:nth-child(23)",
+          "pre:nth-child(24)",
+          "h2:nth-child(26)",
+          "p:nth-child(27)",
+          "p:nth-child(28)",
+          "p:nth-child(29)",
+          "pre:nth-child(30)",
+          ".meta:nth-child(31)",
+          "h2:nth-child(32)",
+          ".pair",
+          "p:nth-child(34)",
+          ".meta:nth-child(35)",
+          "h2:nth-child(36)",
+          ".wrap > .note",
+          "#roadmap",
+          "#faq"
+        ]
+      }
+    ]
+  },
+  "https://meta-taro.github.io/dbboard/ja/ mobile": {
+    "counts": {
+      "critical": 0,
+      "serious": 3,
+      "moderate": 37,
+      "minor": 0
+    },
+    "overflow": 0,
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "nodes": [
+          "html"
+        ]
+      },
+      {
+        "id": "link-in-text-block",
+        "impact": "serious",
+        "nodes": [
+          "h3 > a"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": [
+          ".hero",
+          ".cta",
+          "h2:nth-child(4)",
+          "figure:nth-child(5)",
+          "figure:nth-child(6)",
+          ".meta:nth-child(7)",
+          ".wrap > h3:nth-child(8)",
+          ".wrap > p:nth-child(9)",
+          ".wrap > p:nth-child(10)",
+          ".wrap > p:nth-child(11)",
+          "h3:nth-child(12)",
+          "p:nth-child(13)",
+          "p:nth-child(14)",
+          "h3:nth-child(15)",
+          "p:nth-child(16)",
+          "h3:nth-child(17)",
+          "p:nth-child(18)",
+          "h3:nth-child(19)",
+          "p:nth-child(20)",
+          "h2:nth-child(22)",
+          "p:nth-child(23)",
+          "pre:nth-child(24)",
+          "h2:nth-child(26)",
+          "p:nth-child(27)",
+          "p:nth-child(28)",
+          "p:nth-child(29)",
+          "pre:nth-child(30)",
+          ".meta:nth-child(31)",
+          "h2:nth-child(32)",
+          ".pair",
+          "p:nth-child(34)",
+          ".meta:nth-child(35)",
+          "h2:nth-child(36)",
+          ".wrap > .note",
+          "#roadmap",
+          "#faq"
+        ]
+      },
+      {
+        "id": "scrollable-region-focusable",
+        "impact": "serious",
+        "nodes": [
+          "pre:nth-child(24)",
+          "pre:nth-child(30)"
+        ]
+      }
+    ]
+  }
+}

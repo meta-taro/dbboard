@@ -186,11 +186,15 @@
     }
     figcaption { color: var(--muted); font-size: .88rem; margin-top: .5rem; }
     .status { color: var(--muted); padding: 1rem 0; }
+    /* Hidden until a keyboard user reaches it first (WCAG 2.4.1). */
+    .skip { position: absolute; left: .5rem; top: -3rem; padding: .5rem .75rem; background: var(--accent); color: var(--accent-fg); border-radius: 6px; z-index: 10; }
+    .skip:focus { top: .5rem; }
     footer { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); color: var(--muted); font-size: .88rem; }
     footer a { margin-right: 1rem; }
   </style>
 </head>
 <body>
+  <a class="skip" href="#main">Skip to content</a>
   <div class="wrap">
     <header>
       <!-- The product name stops here. Someone arriving has not heard it yet,
@@ -220,6 +224,8 @@
         databases.
       </p>
     </header>
+
+    <main id="main">
 
     <!-- Before the download buttons, not after: these binaries are unsigned,
          and asking someone to click through a SmartScreen warning for an app
@@ -388,7 +394,7 @@
       Every release ships a <code>SHA256SUMS.txt</code> covering all
       artifacts. Compare your download against it before running:
     </p>
-    <pre>
+    <pre tabindex="0">
 # Linux / macOS
 sha256sum -c SHA256SUMS.txt
 
@@ -423,7 +429,7 @@ sha256sum -c SHA256SUMS.txt
       <a href="https://github.com/meta-taro/dbboard/releases/latest">latest
       release</a>, put it somewhere stable, then register it in one line:
     </p>
-    <pre>
+    <pre tabindex="0">
 # Windows (PowerShell)
 claude mcp add dbboard --scope user -- "$env:LOCALAPPDATA/dbboard/dbboard-mcp.exe"
 
@@ -533,6 +539,8 @@ claude mcp add dbboard --scope user -- "$HOME/.local/bin/dbboard-mcp"</pre>
     <h3>Why does Windows or macOS warn me when I open it?</h3>
     <p>The builds are not code-signed, by decision: a signing certificate is a recurring purchase this project does not make. The warning is expected on every release. Check the download against its published checksum, then allow it through.</p>
     </section>
+
+    </main>
 
     <footer>
       <a id="all-releases" href="https://github.com/meta-taro/dbboard/releases">All releases</a>

@@ -500,3 +500,32 @@ test("the sitemap's language alternates match the pages' own hreflang links", ()
     }
   }
 });
+
+// --- What axe found, held in place (docs/a11y/) ------------------------------
+//
+// axe itself needs a browser, and this suite runs without one; these are the
+// checks it failed on 2026-12-24, written so they cannot come back unseen.
+
+test("a skip link comes first and lands on the one main landmark", () => {
+  for (const [name, page] of LANG_PAGES) {
+    const body = page.slice(page.indexOf("<body>"));
+    const firstLink = body.match(/<a\b[^>]*>/)?.[0] ?? "";
+    assert.match(firstLink, /class="skip" href="#main"/, `${name}: the first link is not the skip link`);
+    assert.equal((page.match(/<main\b/g) ?? []).length, 1, `${name}: one <main>`);
+    assert.ok(page.includes('<main id="main">'), `${name}: the skip link has nowhere to land`);
+  }
+});
+
+test("a code block that scrolls sideways can be reached by keyboard", () => {
+  for (const [name, page] of LANG_PAGES) {
+    for (const tag of page.match(/<pre\b[^>]*>/g) ?? []) {
+      assert.match(tag, /tabindex="0"/, `${name}: ${tag} cannot be scrolled from the keyboard`);
+    }
+  }
+});
+
+test("no link in running text is told apart by colour alone", () => {
+  for (const [name, page] of LANG_PAGES) {
+    assert.ok(!/\.pair h3 a \{ text-decoration: none; \}/.test(page), `${name}: the heading link lost its underline`);
+  }
+});
