@@ -360,6 +360,18 @@ async fn another_organisation_is_in_the_path() {
 }
 
 #[test]
+fn the_config_s_debug_form_has_no_password() {
+    let config = TerminusConfig {
+        base_url: "http://127.0.0.1:6363".into(),
+        organization: None,
+        database: None,
+        user: "u".into(),
+        password: "s3cret".into(),
+    };
+    assert!(!format!("{config:?}").contains("s3cret"));
+}
+
+#[test]
 fn the_debug_form_has_no_password() {
     let adapter = TerminusAdapter::connect(TerminusConfig {
         base_url: "http://127.0.0.1:6363".into(),

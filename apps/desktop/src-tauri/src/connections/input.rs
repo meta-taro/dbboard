@@ -94,6 +94,16 @@ pub(crate) enum KindInput {
         #[serde(default)]
         service: RedisService,
     },
+    /// A TerminusDB server (ADR-0197). Only the password is a secret; a blank
+    /// team means `admin` and a blank database a server-wide connection.
+    #[serde(rename = "terminusdb")]
+    TerminusDb {
+        base_url: String,
+        organization: Option<String>,
+        database: Option<String>,
+        user: String,
+        password: String,
+    },
 }
 
 /// Edit-time kind. Secret fields are `Option`: absent or blank means
@@ -171,6 +181,15 @@ pub(crate) enum KindEditInput {
         cluster: bool,
         #[serde(default)]
         service: RedisService,
+    },
+    /// TerminusDB (ADR-0197). A blank `password` keeps the stored one.
+    #[serde(rename = "terminusdb")]
+    TerminusDb {
+        base_url: String,
+        organization: Option<String>,
+        database: Option<String>,
+        user: String,
+        password: Option<String>,
     },
 }
 
@@ -267,6 +286,21 @@ pub(crate) fn to_add_draft(
             url,
             cluster,
             service,
+        },
+        KindInput::TerminusDb {
+            base_url,
+            organization,
+            database,
+            user,
+            password,
+        } => ConnectionKindDraft::TerminusDb {
+            base_url,
+            // Blank means the defaults (team `admin`, every database), not a
+            // team or database literally named "".
+            organization: none_if_blank(organization),
+            database: none_if_blank(database),
+            user,
+            password,
         },
     };
     ConnectionDraft {
@@ -374,6 +408,19 @@ pub(crate) fn to_edit_draft(
             cluster,
             service,
         },
+        KindEditInput::TerminusDb {
+            base_url,
+            organization,
+            database,
+            user,
+            password,
+        } => ConnectionKindEditDraft::TerminusDb {
+            base_url,
+            organization: none_if_blank(organization),
+            database: none_if_blank(database),
+            user,
+            password: secret_field(password),
+        },
     };
     ConnectionEditDraft {
         mcp_write,
@@ -385,6 +432,10 @@ pub(crate) fn to_edit_draft(
         ssh: to_ssh_edit_field(ssh),
     }
 }
+
+#[cfg(test)]
+#[path = "input_terminusdb_tests.rs"]
+mod terminusdb_tests;
 
 #[cfg(test)]
 mod tests {

@@ -102,6 +102,7 @@ optional features to surface without probing each one individually.
   | `"firestore"` | Cloud Firestore (ADR-0091, ADR-0093) |
   | `"mongodb"` | MongoDB (ADR-0096) |
   | `"redis"` | Redis-compatible stores: Redis, Valkey, Amazon MemoryDB, Amazon ElastiCache, Upstash (ADR-0166) |
+  | `"terminusdb"` | TerminusDB, read-only over its HTTP document API (ADR-0197) |
 
   The three Postgres-wire flavours (`neon`, `supabase`, `aurora-dsql`)
   speak the same protocol as `postgres` and differ only in this label,

@@ -75,6 +75,14 @@ pub(crate) enum EditFieldsDto {
         cluster: bool,
         service: RedisService,
     },
+    /// TerminusDB (ADR-0197): everything but the password comes back.
+    #[serde(rename = "terminusdb")]
+    TerminusDb {
+        base_url: String,
+        organization: Option<String>,
+        database: Option<String>,
+        user: String,
+    },
 }
 
 /// The non-secret parts of a stored DSN, so the edit form can offer the same
@@ -181,6 +189,18 @@ pub(crate) fn connection_edit_fields(
             cluster: *cluster,
             service: *service,
         },
+        ConnectionKind::TerminusDb {
+            base_url,
+            organization,
+            database,
+            user,
+            ..
+        } => EditFieldsDto::TerminusDb {
+            base_url: base_url.clone(),
+            organization: organization.clone(),
+            database: database.clone(),
+            user: user.clone(),
+        },
         ConnectionKind::AuroraDsqlIam {
             endpoint,
             region,
@@ -249,5 +269,19 @@ mod tests {
 
         let dolt = serde_json::to_value(EditFieldsDto::Dolt {}).expect("serialize dolt");
         assert_eq!(dolt.get("kind").unwrap(), "dolt");
+
+        let terminus = serde_json::to_value(EditFieldsDto::TerminusDb {
+            base_url: "http://127.0.0.1:6363".to_string(),
+            organization: None,
+            database: Some("shop".to_string()),
+            user: "admin".to_string(),
+        })
+        .expect("serialize terminusdb");
+        assert_eq!(terminus.get("kind").unwrap(), "terminusdb");
+        assert_eq!(terminus.get("user").unwrap(), "admin");
+        assert!(
+            terminus.get("password").is_none(),
+            "a secret must never be serialized"
+        );
     }
 }

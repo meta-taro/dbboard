@@ -1585,6 +1585,7 @@ dependencies = [
  "dbboard-mysql",
  "dbboard-postgres",
  "dbboard-redis",
+ "dbboard-terminusdb",
  "dbboard-tunnel",
  "dbboard-turso",
  "percent-encoding",

@@ -22,7 +22,7 @@ use crate::schema::{Class, Schema};
 /// server's databases live under unless someone made another.
 pub const DEFAULT_ORGANIZATION: &str = "admin";
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct TerminusConfig {
     /// The server root, e.g. `http://127.0.0.1:6363`. Plain http is accepted
     /// only for this machine, because basic auth sends the password itself.
@@ -34,6 +34,18 @@ pub struct TerminusConfig {
     pub database: Option<String>,
     pub user: String,
     pub password: String,
+}
+
+/// Hand-written so the password never reaches a log line.
+impl std::fmt::Debug for TerminusConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TerminusConfig")
+            .field("base_url", &self.base_url)
+            .field("organization", &self.organization)
+            .field("database", &self.database)
+            .field("user", &self.user)
+            .finish_non_exhaustive()
+    }
 }
 
 pub struct TerminusAdapter {

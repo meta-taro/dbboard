@@ -53,6 +53,11 @@ pub fn scoped_to_database(config: BackendConfig, database: &str) -> DbResult<Bac
             mongo.database = Some(database.to_owned());
             BackendConfig::MongoDb(mongo)
         }
+        // A TerminusDB database is a path segment, set on its own field.
+        BackendConfig::TerminusDb(mut terminus) => {
+            terminus.database = Some(database.to_owned());
+            BackendConfig::TerminusDb(terminus)
+        }
         // The tree lists D1 databases by name; the adapter looks the id up.
         BackendConfig::D1(mut d1) => {
             d1.database_id = String::new();
@@ -80,6 +85,9 @@ pub fn configured_database(config: &BackendConfig) -> Option<String> {
             .clone()
             .filter(|db| !db.trim().is_empty())
             .or_else(|| mongo_uri_database(&mongo.uri));
+    }
+    if let BackendConfig::TerminusDb(terminus) = config {
+        return terminus.database.clone().filter(|db| !db.trim().is_empty());
     }
     if let BackendConfig::D1(d1) = config {
         let id = d1.database_id.trim();
@@ -296,6 +304,39 @@ mod tests {
     #[test]
     fn a_single_database_engine_reports_none() {
         assert_eq!(configured_database(&BackendConfig::turso(":memory:")), None);
+    }
+
+    fn terminus(database: Option<&str>) -> BackendConfig {
+        BackendConfig::TerminusDb(dbboard_terminusdb::TerminusConfig {
+            base_url: "http://127.0.0.1:6363".into(),
+            organization: None,
+            database: database.map(str::to_owned),
+            user: "admin".into(),
+            password: "pw".into(),
+        })
+    }
+
+    /// A server-wide TerminusDB connection opens one of the team's databases
+    /// by setting its database field (ADR-0197).
+    #[test]
+    fn terminusdb_is_scoped_by_its_database_field() {
+        let BackendConfig::TerminusDb(scoped) =
+            scoped_to_database(terminus(None), "shop").expect("scoped")
+        else {
+            panic!("still TerminusDB")
+        };
+        assert_eq!(scoped.database.as_deref(), Some("shop"));
+        assert_eq!(scoped.password, "pw");
+    }
+
+    #[test]
+    fn terminusdb_reports_the_database_it_was_saved_with() {
+        assert_eq!(
+            configured_database(&terminus(Some("shop"))).as_deref(),
+            Some("shop")
+        );
+        assert_eq!(configured_database(&terminus(None)), None);
+        assert_eq!(configured_database(&terminus(Some(" "))), None);
     }
 
     /// A `MongoDB` connection chooses its database with a field of its own,

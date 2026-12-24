@@ -26,7 +26,7 @@ const CHANGELOG: &str = include_str!("../../../CHANGELOG.md");
 const WHAT_IT_IS: &str = "A local-first desktop client for several databases at once: \
 libSQL/Turso, Cloudflare D1, Postgres (including Neon, Supabase and Aurora DSQL), MySQL, Dolt, \
 Firestore, MongoDB and Redis-compatible stores (Redis, Valkey, Amazon MemoryDB, Amazon \
-ElastiCache, Upstash). Connections, credentials and notes live on the operator's machine; \
+ElastiCache, Upstash) and TerminusDB. Connections, credentials and notes live on the operator's machine; \
 nothing is hosted. This MCP server is the read-only surface an agent gets: it can look at \
 schemas and run read-only queries, while writing, dumping and restoring stay in the hands \
 of whoever is sitting at the app.";
@@ -76,6 +76,7 @@ const ADAPTER_KINDS: &[&str] = &[
     "firestore",
     "mongodb",
     "redis",
+    "terminusdb",
 ];
 
 /// Split a `## [version] — date — headline` heading into its parts.
@@ -232,5 +233,6 @@ mod tests {
         assert_eq!(answer.changes_for.as_deref(), Some(answer.version));
         assert!(answer.adapter_kinds.contains(&"postgres"));
         assert!(answer.adapter_kinds.contains(&"dolt"));
+        assert!(answer.adapter_kinds.contains(&"terminusdb"));
     }
 }
