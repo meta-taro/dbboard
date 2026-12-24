@@ -49,10 +49,10 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.googletagmanager.com; connect-src https://api.github.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' https://*.google-analytics.com https://*.googletagmanager.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
   <!-- Search Console ownership, and Google Analytics 4 (ADR-0195). The
        bootstrap is a same-origin file because the CSP refuses inline
-       script; the page says what is measured in its footer. -->
+       script, deferred, and it fetches gtag.js only after the page has
+       loaded; the page says what is measured in its footer. -->
   <meta name="google-site-verification" content="rkE2Mg0ghcZ-H_UVv6_2hvQBgS3XpRj09SdzxDdAQlQ" />
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-NQTG8SG4W4"></script>
-  <script src="analytics.js"></script>
+  <script defer src="analytics.js"></script>
   <!-- Structured data (ADR-0171). Data blocks are not executed, so the
        CSP's script-src does not apply to them. The FAQPage repeats the
        visible FAQ below word for word; page.test.mjs holds them equal. -->
