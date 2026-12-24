@@ -529,3 +529,16 @@ test("no link in running text is told apart by colour alone", () => {
     assert.ok(!/\.pair h3 a \{ text-decoration: none; \}/.test(page), `${name}: the heading link lost its underline`);
   }
 });
+
+test("each language has its own preview card, and the card ships", () => {
+  const cards = new Set();
+  for (const [name, page, lang] of LANG_PAGES) {
+    const url = meta(page, "property", "og:image");
+    assert.equal(url, `https://meta-taro.github.io/dbboard/og-${lang}.png`, `${name}: og:image`);
+    assert.equal(meta(page, "name", "twitter:image"), url, `${name}: twitter:image differs`);
+    assert.ok(existsSync(join(HERE, `og-${lang}.png`)), `${name}: og-${lang}.png is missing`);
+    assert.ok((meta(page, "property", "og:image:alt") ?? "").length > 20, `${name}: the card has no alt`);
+    cards.add(url);
+  }
+  assert.equal(cards.size, LANG_PAGES.length, "two pages share one card");
+});

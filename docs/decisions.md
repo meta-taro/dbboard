@@ -16191,6 +16191,16 @@ pages' hreflang pairs. `site/page.test.mjs` fails when any of these drifts.
 `docs/lighthouse/` keeps each Lighthouse run for the next one to compare.
 
 **Not done.** The MCP Registry description (`server.json`) describes the
-MCP server, not the app, and stays as it is. Both pages still share one
-preview image, an English screenshot; a Japanese one waits for a Japanese
-screenshot taken from a demo profile.
+MCP server, not the app, and stays as it is.
+
+**Cards.** Each language has its own preview card (`site/og-en.png`,
+`site/og-ja.png`, 1200×630): the app on screen with the one line beside it,
+the Japanese card showing the app in Japanese. Both screenshots come from
+demo profiles with made-up data.
+
+**Accessibility in CI.** `site/a11y.spec.mjs` runs axe (`@axe-core/playwright`,
+Deque's maintained binding, MPL-2.0) on both pages at desktop width and at
+320 px through Playwright, the same version the desktop frontend already
+uses. A critical or serious WCAG 2.2 AA violation fails the `site` job.
+Both packages are dev-only and never reach the published page's runtime;
+analytics and the GitHub API are stubbed out during the check.
