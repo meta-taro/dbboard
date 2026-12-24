@@ -252,7 +252,9 @@ jobs:
 
   site:
     name: site (node --test)
-    runs-on: ubuntu-latest
+    # Pinned for the axe step, like the frontend job: Playwright 1.56 has no
+    # Chromium build for the 26.04 image that ubuntu-latest now names.
+    runs-on: ubuntu-24.04
     # The nightly exists for `deps`; nothing here changes overnight.
     if: github.event_name != 'schedule'
     steps:
