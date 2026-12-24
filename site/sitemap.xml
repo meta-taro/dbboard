@@ -1,15 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Both language versions. It exists so a search engine has something to
-     discover the site with besides an inbound link; GitHub Pages serves a
-     project site under the account's domain, so this is the one way in
-     that the project controls. -->
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<!-- Both language versions, each naming the other. It exists so a search
+     engine has something to discover the site with besides an inbound link;
+     a project site on GitHub Pages cannot place the robots.txt crawlers read
+     at the domain root, so this, sent through Search Console, is the way in
+     that the project controls. The alternates repeat each page's hreflang
+     links; page.test.mjs holds the two in step. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://meta-taro.github.io/dbboard/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://meta-taro.github.io/dbboard/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://meta-taro.github.io/dbboard/ja/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://meta-taro.github.io/dbboard/"/>
     <changefreq>weekly</changefreq>
   </url>
   <url>
     <loc>https://meta-taro.github.io/dbboard/ja/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://meta-taro.github.io/dbboard/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://meta-taro.github.io/dbboard/ja/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://meta-taro.github.io/dbboard/"/>
     <changefreq>weekly</changefreq>
   </url>
 </urlset>

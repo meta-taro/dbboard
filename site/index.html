@@ -3,9 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Download dbboard</title>
-  <meta name="description" content="Download dbboard — a free, open-source desktop database client (Windows, macOS) for MySQL/MariaDB, PostgreSQL, Neon, Supabase, Aurora DSQL, Turso/libSQL, CockroachDB, Cloudflare D1, Cloud Firestore, MongoDB and the Redis-compatible stores. Also ships dbboard-mcp, a read-only MCP server for AI agents.">
+  <title>dbboard — free, open-source desktop database client for Windows and macOS</title>
+  <meta name="description" content="dbboard is a free, open-source desktop database client for Windows and macOS: one window for MySQL/MariaDB, PostgreSQL, Neon, Supabase, Aurora DSQL, Turso/libSQL, CockroachDB, Cloudflare D1, Cloud Firestore, MongoDB and the Redis-compatible stores, and a read-only MCP server that lets an AI agent read them.">
+  <meta name="robots" content="index,follow,max-image-preview:large">
   <link rel="canonical" href="https://meta-taro.github.io/dbboard/">
+  <link rel="sitemap" type="application/xml" href="https://meta-taro.github.io/dbboard/sitemap.xml">
+  <!-- The short, plain-text account of the product written for AI agents. -->
+  <link rel="alternate" type="text/plain" title="llms.txt" href="https://meta-taro.github.io/dbboard/llms.txt">
   <!-- Both pages point at each other, and each names itself. Without the
        x-default a crawler has to guess which one to show someone whose
        language it does not recognise; English is the source text. -->
@@ -18,9 +22,11 @@
        something other than a bare link. -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="dbboard">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ja_JP">
   <meta property="og:url" content="https://meta-taro.github.io/dbboard/">
-  <meta property="og:title" content="Download dbboard — desktop database client">
-  <meta property="og:description" content="Free and open source. Windows .exe and macOS .dmg for MySQL, PostgreSQL, Neon, Supabase, Aurora DSQL, Turso, Cloudflare D1, Firestore and MongoDB — plus a read-only MCP server for AI agents.">
+  <meta property="og:title" content="dbboard — free, open-source desktop database client for Windows and macOS">
+  <meta property="og:description" content="dbboard is a free, open-source desktop database client for Windows and macOS: one window for MySQL/MariaDB, PostgreSQL, Neon, Supabase, Aurora DSQL, Turso/libSQL, CockroachDB, Cloudflare D1, Cloud Firestore, MongoDB and the Redis-compatible stores, and a read-only MCP server that lets an AI agent read them.">
   <!-- The screenshot rather than the logo: a preview card is the one place the
        app gets shown to someone who did not go looking for it. Absolute by
        necessity -- the crawler fetching it has no page to resolve against. -->
@@ -29,6 +35,10 @@
   <meta property="og:image:height" content="860">
   <meta property="og:image:alt" content="dbboard running a JOIN across two tables, with 119 rows in the result grid.">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="dbboard — free, open-source desktop database client for Windows and macOS">
+  <meta name="twitter:description" content="dbboard is a free, open-source desktop database client for Windows and macOS: one window for MySQL/MariaDB, PostgreSQL, Neon, Supabase, Aurora DSQL, Turso/libSQL, CockroachDB, Cloudflare D1, Cloud Firestore, MongoDB and the Redis-compatible stores, and a read-only MCP server that lets an AI agent read them.">
+  <meta name="twitter:image" content="https://meta-taro.github.io/dbboard/screenshots/query-light.png">
+  <meta name="twitter:image:alt" content="dbboard running a JOIN across two tables, with 119 rows in the result grid.">
   <!-- Defense-in-depth (ADR-0047): no inline script is allowed, so an
        injected one cannot run; scripts are same-origin plus the one host
        gtag.js comes from, and network egress is the GitHub Releases API plus
@@ -44,7 +54,8 @@
   <!-- Structured data (ADR-0171). Data blocks are not executed, so the
        CSP's script-src does not apply to them. The FAQPage repeats the
        visible FAQ below word for word; page.test.mjs holds them equal. -->
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "dbboard", "applicationCategory": "DeveloperApplication", "operatingSystem": "Windows 10+, macOS 13+", "url": "https://meta-taro.github.io/dbboard/", "downloadUrl": "https://github.com/meta-taro/dbboard/releases/latest", "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "codeRepository": "https://github.com/meta-taro/dbboard", "image": "https://meta-taro.github.io/dbboard/screenshots/query-light.png"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "dbboard", "url": "https://meta-taro.github.io/dbboard/", "inLanguage": "en", "description": "dbboard is a free, open-source desktop database client for Windows and macOS: one window for MySQL/MariaDB, PostgreSQL, Neon, Supabase, Aurora DSQL, Turso/libSQL, CockroachDB, Cloudflare D1, Cloud Firestore, MongoDB and the Redis-compatible stores, and a read-only MCP server that lets an AI agent read them."}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "dbboard", "applicationCategory": "DeveloperApplication", "operatingSystem": "Windows 10+, macOS 13+", "url": "https://meta-taro.github.io/dbboard/", "downloadUrl": "https://github.com/meta-taro/dbboard/releases/latest", "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "codeRepository": "https://github.com/meta-taro/dbboard", "image": "https://meta-taro.github.io/dbboard/screenshots/query-light.png", "description": "dbboard is a free, open-source desktop database client for Windows and macOS: one window for MySQL/MariaDB, PostgreSQL, Neon, Supabase, Aurora DSQL, Turso/libSQL, CockroachDB, Cloudflare D1, Cloud Firestore, MongoDB and the Redis-compatible stores, and a read-only MCP server that lets an AI agent read them."}</script>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What is dbboard?", "acceptedAnswer": {"@type": "Answer", "text": "dbboard is a free, open-source desktop database client for Windows and macOS. One window queries PostgreSQL, MySQL/MariaDB, serverless databases such as Neon, Supabase, Turso, Cloudflare D1 and Aurora DSQL, the document stores Cloud Firestore and MongoDB, and Redis-compatible stores. It also ships dbboard-mcp, an MCP server that lets an AI agent read the same databases."}}, {"@type": "Question", "name": "Which databases does it connect to?", "acceptedAnswer": {"@type": "Answer", "text": "Turso/libSQL, Turso Cloud, Cloudflare D1, PostgreSQL, CockroachDB, Neon, Supabase, AWS Aurora DSQL, MySQL/MariaDB, Cloud Firestore, MongoDB, and Redis, Valkey, Amazon MemoryDB, Amazon ElastiCache and Upstash. Dolt has its own entry in the connection list (MySQL underneath), and its commit history can be browsed, as can the history of MariaDB system-versioned tables. The document stores and the Redis-compatible stores are read-only."}}, {"@type": "Question", "name": "Is it free, and do I need an account?", "acceptedAnswer": {"@type": "Answer", "text": "It is free and MIT-licensed, and there is no account: dbboard is self-hosted only, with no service behind it. Connections live in a file on your machine and their passwords in the operating system's keychain."}}, {"@type": "Question", "name": "Can an AI agent use my databases through it?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, through dbboard-mcp, an MCP server for agents such as Claude Code. It only reads unless you opt a connection in to writes, and even then grants, TRUNCATE and DROP are refused. It never returns a stored secret."}}, {"@type": "Question", "name": "Why does Windows or macOS warn me when I open it?", "acceptedAnswer": {"@type": "Answer", "text": "The builds are not code-signed, by decision: a signing certificate is a recurring purchase this project does not make. The warning is expected on every release. Check the download against its published checksum, then allow it through."}}]}</script>
   <link rel="icon" href="dbboard-logo-256.png">
   <style>
@@ -140,8 +151,8 @@
     .pair-icon { width: 72px; height: 72px; flex: none; border-radius: 14px; }
     .pair-body { min-width: 0; }
     .pair h3 { margin: .1rem 0 .4rem; font-size: 1.05rem; }
-    .pair h3 a { text-decoration: none; }
-    .pair h3 a:hover { text-decoration: underline; }
+    /* Underlined like every other link: in a heading it is otherwise told
+       apart by colour alone (Lighthouse link-in-text-block). */
     .pair p { margin: 0; color: var(--muted); font-size: .92rem; }
     @media (max-width: 34rem) { .pair { flex-direction: column; } }
     .table-scroll { overflow-x: auto; }

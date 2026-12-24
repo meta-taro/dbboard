@@ -394,3 +394,109 @@ test("the sitemap lists both language versions", () => {
     assert.ok(sitemap.includes(`<loc>${url}</loc>`), `${url} is missing from sitemap.xml`);
   }
 });
+
+// --- One name, said the same way everywhere ---------------------------------
+//
+// A search engine and an AI agent each read a different surface — the title,
+// the card, the structured data, llms.txt, the README — and a product that
+// describes itself five ways is five weaker matches for one question. These
+// phrases are the one line; every surface carries it.
+
+const ROOT = join(HERE, "..");
+const ONE_LINE = {
+  en: "free, open-source desktop database client for Windows and macOS",
+  ja: "Windows・macOS 用の無料・オープンソースのデスクトップ用データベースクライアント",
+};
+const LANG_PAGES = [
+  ["index.html", html, "en", "https://meta-taro.github.io/dbboard/"],
+  ["ja/index.html", ja, "ja", "https://meta-taro.github.io/dbboard/ja/"],
+];
+
+function meta(page, attr, name) {
+  const m = page.match(new RegExp(`<meta ${attr}="${name.replace(/[.:]/g, "\\$&")}" content="([^"]*)"`));
+  return m?.[1];
+}
+const unescape = (s) => s?.replaceAll("&amp;", "&").replaceAll("&quot;", '"');
+
+test("every surface of each page carries the one line", () => {
+  for (const [name, page, lang] of LANG_PAGES) {
+    const line = ONE_LINE[lang];
+    const title = page.match(/<title>([^<]*)<\/title>/)?.[1];
+    for (const [what, text] of [
+      ["title", title],
+      ["description", meta(page, "name", "description")],
+      ["og:title", meta(page, "property", "og:title")],
+      ["og:description", meta(page, "property", "og:description")],
+      ["twitter:title", meta(page, "name", "twitter:title")],
+      ["twitter:description", meta(page, "name", "twitter:description")],
+    ]) {
+      assert.ok(unescape(text)?.includes(line), `${name} ${what} does not say "${line}"`);
+    }
+    assert.equal(meta(page, "property", "og:title"), title, `${name}: og:title differs from the title`);
+    assert.equal(meta(page, "name", "twitter:title"), title, `${name}: twitter:title differs from the title`);
+    const desc = meta(page, "name", "description");
+    assert.equal(meta(page, "property", "og:description"), desc, `${name}: og:description differs`);
+    assert.equal(meta(page, "name", "twitter:description"), desc, `${name}: twitter:description differs`);
+    for (const node of jsonLd(page).filter((n) => n["@type"] !== "FAQPage")) {
+      assert.equal(node.description, unescape(desc), `${name}: the ${node["@type"]} description differs`);
+    }
+  }
+  for (const file of ["README.md", "site/llms.txt", "apps/desktop/package.json"]) {
+    const text = readFileSync(join(ROOT, file), "utf8").replace(/\s*\n[>\s]*/g, " ");
+    assert.ok(text.includes(ONE_LINE.en), `${file} does not say "${ONE_LINE.en}"`);
+  }
+});
+
+test("the English description is a sentence about what it does, not the title again", () => {
+  for (const [name, page] of LANG_PAGES) {
+    const desc = unescape(meta(page, "name", "description"));
+    const title = page.match(/<title>([^<]*)<\/title>/)?.[1];
+    assert.notEqual(desc, title, `${name}: the description repeats the title`);
+    assert.ok(desc.length >= 70, `${name}: the description is ${desc.length} characters`);
+  }
+});
+
+test("each page names itself as canonical, og:url and in its structured data", () => {
+  for (const [name, page, , url] of LANG_PAGES) {
+    assert.ok(page.includes(`<link rel="canonical" href="${url}">`), `${name}: canonical`);
+    assert.equal(meta(page, "property", "og:url"), url, `${name}: og:url differs from canonical`);
+    const website = jsonLd(page).find((n) => n["@type"] === "WebSite");
+    assert.equal(website?.url, url, `${name}: WebSite url`);
+  }
+});
+
+test("the structured data parses, and holds a WebSite, a free application and the FAQ", () => {
+  for (const [name, page] of LANG_PAGES) {
+    const types = jsonLd(page).map((n) => n["@type"]);
+    assert.deepEqual(types.sort(), ["FAQPage", "SoftwareApplication", "WebSite"], name);
+    const app = jsonLd(page).find((n) => n["@type"] === "SoftwareApplication");
+    assert.equal(app.offers?.price, "0", `${name}: the application is not offered free`);
+  }
+});
+
+test("each page lets crawlers index it and show its large preview", () => {
+  // A project site on github.io cannot place the robots.txt crawlers read,
+  // so the page says it for itself.
+  for (const [name, page] of LANG_PAGES) {
+    assert.equal(meta(page, "name", "robots"), "index,follow,max-image-preview:large", name);
+  }
+});
+
+test("each page points at the sitemap and at llms.txt", () => {
+  for (const [name, page] of LANG_PAGES) {
+    assert.ok(page.includes('<link rel="sitemap" type="application/xml" href="https://meta-taro.github.io/dbboard/sitemap.xml">'), `${name}: sitemap link`);
+    assert.ok(page.includes('href="https://meta-taro.github.io/dbboard/llms.txt"'), `${name}: llms.txt link`);
+  }
+});
+
+test("the sitemap's language alternates match the pages' own hreflang links", () => {
+  const sitemap = readFileSync(join(HERE, "sitemap.xml"), "utf8");
+  for (const [name, page] of LANG_PAGES) {
+    for (const [, lang, href] of page.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)) {
+      assert.ok(
+        sitemap.includes(`<xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`),
+        `${name} declares ${lang} → ${href}, which the sitemap does not`,
+      );
+    }
+  }
+});

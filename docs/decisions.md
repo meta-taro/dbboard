@@ -16168,3 +16168,29 @@ a script that runs before the visitor has seen anything.
 **Consequences.** Visitors' browsers now contact Google. The page loads one
 more script, asynchronously, so the download buttons do not wait for it.
 The app is unchanged: it has no analytics and gains none.
+
+## ADR-0196 — One line names the product on every surface (2026-12-24)
+
+**Context.** The title said "Download dbboard", the card an English
+sentence on both pages, llms.txt a third wording and the README a fourth. A
+search engine and an AI agent each read a different one of these, so the
+product answered one question five slightly different ways. The pages also
+left the robots rules to a robots.txt that a project site on github.io
+cannot place where crawlers read it, and the sitemap listed one page with
+no language pairing.
+
+**Decision.** One line, in each language — "free, open-source desktop
+database client for Windows and macOS" and its Japanese counterpart — is in
+the title, the description, the Open Graph and Twitter cards, the JSON-LD
+(`WebSite` and `SoftwareApplication`), llms.txt, the README's lead and the
+desktop package description. The Japanese page has its own card text and
+image alt. Each page says `index,follow,max-image-preview:large` for itself,
+links the sitemap and llms.txt from its head, and the sitemap repeats the
+pages' hreflang pairs. `site/page.test.mjs` fails when any of these drifts.
+`docs/seo/queries.md` lists the questions the pages are written to answer;
+`docs/lighthouse/` keeps each Lighthouse run for the next one to compare.
+
+**Not done.** The MCP Registry description (`server.json`) describes the
+MCP server, not the app, and stays as it is. Both pages still share one
+preview image, an English screenshot; a Japanese one waits for a Japanese
+screenshot taken from a demo profile.
