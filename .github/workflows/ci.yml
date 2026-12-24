@@ -10,7 +10,8 @@
 # The three jobs mirror the three toolchains in the tree:
 #   * rust     — fmt / clippy / check / test across the whole workspace.
 #   * frontend — svelte-check and vitest, from apps/desktop.
-#   * site     — node --test over the download page's tests.
+#   * site     — node --test over the download page's tests, and axe on
+#                both pages in a real browser.
 #
 # Why the rust job builds the frontend first: `apps/desktop/src-tauri` is a
 # workspace member, and its build script resolves `frontendDist: ../build`,
@@ -251,7 +252,9 @@ jobs:
 
   site:
     name: site (node --test)
-    runs-on: ubuntu-latest
+    # Pinned for the axe step, like the frontend job: Playwright 1.56 has no
+    # Chromium build for the 26.04 image that ubuntu-latest now names.
+    runs-on: ubuntu-24.04
     # The nightly exists for `deps`; nothing here changes overnight.
     if: github.event_name != 'schedule'
     steps:
@@ -282,3 +285,16 @@ jobs:
           echo "$FILES"
           # shellcheck disable=SC2086  # word splitting is the point
           node --test $FILES
+
+      # axe on both pages at desktop width and at 320 px, in a real browser
+      # (site/a11y.spec.mjs). A critical or serious WCAG 2.2 AA violation
+      # fails the job; the page itself is served from the checkout.
+      - name: Enable pnpm via corepack
+        run: corepack enable
+
+      - name: axe (download page)
+        working-directory: site
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+          pnpm run test:a11y

@@ -76,12 +76,13 @@ const LIST_DATABASES_SQL: &str = "SELECT schema_name FROM information_schema.sch
 /// a database name. Without one, `table_schema = DATABASE()` compared against
 /// NULL and the list came back empty, with no error.
 ///
-/// Views are excluded either way. The server's own databases (`mysql`,
+/// Views are excluded either way. A MariaDB system-versioned table reports
+/// its type as `SYSTEM VERSIONED` (ADR-0189) and is listed with the rest. The server's own databases (`mysql`,
 /// `information_schema`, `performance_schema`, `sys`) are left out of the wide
 /// listing only: a connection whose default *is* one of them asked for it by
 /// name.
 const LIST_TABLES_SQL: &str = "SELECT table_schema, table_name FROM information_schema.tables \
-     WHERE table_type = 'BASE TABLE' AND (table_schema = DATABASE() \
+     WHERE table_type IN ('BASE TABLE', 'SYSTEM VERSIONED') AND (table_schema = DATABASE() \
      OR (DATABASE() IS NULL AND table_schema NOT IN \
      ('mysql', 'information_schema', 'performance_schema', 'sys'))) \
      ORDER BY table_schema, table_name";
@@ -1141,6 +1142,14 @@ mod tests {
         // Grouped by database first, so the sidebar can build its tree in one
         // pass without re-sorting.
         assert!(LIST_TABLES_SQL.contains("ORDER BY table_schema, table_name"));
+    }
+
+    /// MariaDB reports a system-versioned table as `SYSTEM VERSIONED`, not
+    /// `BASE TABLE` (ADR-0189). It is a table like any other, so it is listed.
+    #[test]
+    fn system_versioned_tables_are_listed_with_the_base_tables() {
+        assert!(LIST_TABLES_SQL.contains("'BASE TABLE'"));
+        assert!(LIST_TABLES_SQL.contains("'SYSTEM VERSIONED'"));
     }
 
     /// The server's own bookkeeping is not what anyone opened the connection

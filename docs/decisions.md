@@ -16127,9 +16127,86 @@ its answer over the declared key. Editing still follows the declared key
 alone, so it stays off for XTDB.
 
 **Consequences.** On XTDB the Commits tab's per-row history and *Last
-changed by* open, keyed by `_id`. Dolt, MariaDB and Umbrachyx are
-unchanged, because they answer `None`. A history over a store with some
+changed by* open, keyed by `_id`. MariaDB answers too: it adds the
+period's end column to a versioned table's primary key, so the catalog
+declares `(id, row_end)` while blame and the diff name a row by `id`, and
+on screen *Last changed by* drew a key column that was never returned,
+shifting every column after it. Dolt and Umbrachyx answer `None`. A history over a store with some
 other row id can name it the same way without touching editing.
+
+
+## ADR-0195 — The download page is measured with Google Analytics (2026-12-24)
+
+**Context.** The download page is how people find dbboard, and nobody could
+say how many arrive or from where. Search Console needs proof that the site
+is ours, and it reads a sitemap to learn the pages, since a project site on
+GitHub Pages cannot place a `robots.txt` at the domain root that crawlers
+would use. The page's CSP (ADR-0047) allowed scripts from its own origin
+only, refused inline script, and let it talk to the GitHub API alone.
+
+**Decision.**
+
+- Google Analytics 4, one measurement id for every page. The gtag bootstrap
+  Google hands out is inline; here it is `site/analytics.js`, same-origin,
+  so inline script stays refused.
+- The CSP is widened by exactly what gtag needs: `script-src` names
+  `www.googletagmanager.com`; `connect-src` and `img-src` name the Google
+  Analytics collection hosts. The analytics tags come after the CSP meta,
+  because a meta policy only governs what is parsed after it.
+- Both pages carry the Search Console verification meta, and the sitemap
+  lists both language versions.
+- Both pages say, at the bottom, that they use Google Analytics and cookies,
+  that nothing typed is sent and the app carries no analytics, and how to
+  stop it (block the site's cookies or Google's opt-out add-on). The README
+  says the same.
+- `site/page.test.mjs` holds the id, the CSP, the order, the token, the
+  notice and the sitemap in place on both pages.
+
+**Alternatives.** A cookie-less, self-hosted counter would avoid a third
+party, but gives no search queries; Search Console's numbers need Google
+either way. A consent banner was not added: the page asks nothing of the
+visitor, and the notice with an opt-out is what this page can offer without
+a script that runs before the visitor has seen anything.
+
+**Consequences.** Visitors' browsers now contact Google. The page loads one
+more script, asynchronously, so the download buttons do not wait for it.
+The app is unchanged: it has no analytics and gains none.
+
+## ADR-0196 — One line names the product on every surface (2026-12-24)
+
+**Context.** The title said "Download dbboard", the card an English
+sentence on both pages, llms.txt a third wording and the README a fourth. A
+search engine and an AI agent each read a different one of these, so the
+product answered one question five slightly different ways. The pages also
+left the robots rules to a robots.txt that a project site on github.io
+cannot place where crawlers read it, and the sitemap listed one page with
+no language pairing.
+
+**Decision.** One line, in each language — "free, open-source desktop
+database client for Windows and macOS" and its Japanese counterpart — is in
+the title, the description, the Open Graph and Twitter cards, the JSON-LD
+(`WebSite` and `SoftwareApplication`), llms.txt, the README's lead and the
+desktop package description. The Japanese page has its own card text and
+image alt. Each page says `index,follow,max-image-preview:large` for itself,
+links the sitemap and llms.txt from its head, and the sitemap repeats the
+pages' hreflang pairs. `site/page.test.mjs` fails when any of these drifts.
+`docs/seo/queries.md` lists the questions the pages are written to answer;
+`docs/lighthouse/` keeps each Lighthouse run for the next one to compare.
+
+**Not done.** The MCP Registry description (`server.json`) describes the
+MCP server, not the app, and stays as it is.
+
+**Cards.** Each language has its own preview card (`site/og-en.png`,
+`site/og-ja.png`, 1200×630): the app on screen with the one line beside it,
+the Japanese card showing the app in Japanese. Both screenshots come from
+demo profiles with made-up data.
+
+**Accessibility in CI.** `site/a11y.spec.mjs` runs axe (`@axe-core/playwright`,
+Deque's maintained binding, MPL-2.0) on both pages at desktop width and at
+320 px through Playwright, the same version the desktop frontend already
+uses. A critical or serious WCAG 2.2 AA violation fails the `site` job.
+Both packages are dev-only and never reach the published page's runtime;
+analytics and the GitHub API are stubbed out during the check.
 
 ## ADR-0197 — TerminusDB as a read-only adapter over its document API (2026-12-25)
 

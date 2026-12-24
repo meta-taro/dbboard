@@ -3,9 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Download dbboard</title>
-  <meta name="description" content="Download dbboard — a free, open-source desktop database client (Windows, macOS) for MySQL/MariaDB, PostgreSQL, Neon, Supabase, Aurora DSQL, Turso/libSQL, CockroachDB, Cloudflare D1, Cloud Firestore, MongoDB and the Redis-compatible stores. Also ships dbboard-mcp, a read-only MCP server for AI agents.">
+  <title>dbboard — free, open-source desktop database client for Windows and macOS</title>
+  <meta name="description" content="dbboard is a free, open-source desktop database client for Windows and macOS: one window for MySQL/MariaDB, PostgreSQL, Neon, Supabase, Aurora DSQL, Turso/libSQL, CockroachDB, Cloudflare D1, Cloud Firestore, MongoDB and the Redis-compatible stores, and a read-only MCP server that lets an AI agent read them.">
+  <meta name="robots" content="index,follow,max-image-preview:large">
   <link rel="canonical" href="https://meta-taro.github.io/dbboard/">
+  <link rel="sitemap" type="application/xml" href="https://meta-taro.github.io/dbboard/sitemap.xml">
+  <!-- The short, plain-text account of the product written for AI agents. -->
+  <link rel="alternate" type="text/plain" title="llms.txt" href="https://meta-taro.github.io/dbboard/llms.txt">
   <!-- Both pages point at each other, and each names itself. Without the
        x-default a crawler has to guess which one to show someone whose
        language it does not recognise; English is the source text. -->
@@ -18,26 +22,42 @@
        something other than a bare link. -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="dbboard">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ja_JP">
   <meta property="og:url" content="https://meta-taro.github.io/dbboard/">
-  <meta property="og:title" content="Download dbboard — desktop database client">
-  <meta property="og:description" content="Free and open source. Windows .exe and macOS .dmg for MySQL, PostgreSQL, Neon, Supabase, Aurora DSQL, Turso, Cloudflare D1, Firestore and MongoDB — plus a read-only MCP server for AI agents.">
-  <!-- The screenshot rather than the logo: a preview card is the one place the
-       app gets shown to someone who did not go looking for it. Absolute by
-       necessity -- the crawler fetching it has no page to resolve against. -->
-  <meta property="og:image" content="https://meta-taro.github.io/dbboard/screenshots/query-light.png">
-  <meta property="og:image:width" content="1360">
-  <meta property="og:image:height" content="860">
-  <meta property="og:image:alt" content="dbboard running a JOIN across two tables, with 119 rows in the result grid.">
+  <meta property="og:title" content="dbboard — free, open-source desktop database client for Windows and macOS">
+  <meta property="og:description" content="dbboard is a free, open-source desktop database client for Windows and macOS: one window for MySQL/MariaDB, PostgreSQL, Neon, Supabase, Aurora DSQL, Turso/libSQL, CockroachDB, Cloudflare D1, Cloud Firestore, MongoDB and the Redis-compatible stores, and a read-only MCP server that lets an AI agent read them.">
+  <!-- The app on screen, with the one line beside it, rather than the logo:
+       a preview card is the one place the app gets shown to someone who did
+       not go looking for it. Each language has its own card, the Japanese one
+       showing the app in Japanese. Absolute by necessity -- the crawler
+       fetching it has no page to resolve against. -->
+  <meta property="og:image" content="https://meta-taro.github.io/dbboard/og-en.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="dbboard with a query and its result grid, beside the line: every database in one window, and a safe way to let an AI agent read them.">
   <meta name="twitter:card" content="summary_large_image">
-  <!-- Defense-in-depth (ADR-0047): scripts are same-origin only (no inline
-       script is allowed, so an injected one cannot run), network egress is
-       pinned to the GitHub Releases API, and there is no base/form surface.
-       GitHub Pages can't set response headers, so this rides as a meta tag. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://api.github.com; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta name="twitter:title" content="dbboard — free, open-source desktop database client for Windows and macOS">
+  <meta name="twitter:description" content="dbboard is a free, open-source desktop database client for Windows and macOS: one window for MySQL/MariaDB, PostgreSQL, Neon, Supabase, Aurora DSQL, Turso/libSQL, CockroachDB, Cloudflare D1, Cloud Firestore, MongoDB and the Redis-compatible stores, and a read-only MCP server that lets an AI agent read them.">
+  <meta name="twitter:image" content="https://meta-taro.github.io/dbboard/og-en.png">
+  <meta name="twitter:image:alt" content="dbboard with a query and its result grid, beside the line: every database in one window, and a safe way to let an AI agent read them.">
+  <!-- Defense-in-depth (ADR-0047): no inline script is allowed, so an
+       injected one cannot run; scripts are same-origin plus the one host
+       gtag.js comes from, and network egress is the GitHub Releases API plus
+       Google Analytics (ADR-0195). There is no base/form surface. GitHub
+       Pages can't set response headers, so this rides as a meta tag. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.googletagmanager.com; connect-src https://api.github.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' https://*.google-analytics.com https://*.googletagmanager.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <!-- Search Console ownership, and Google Analytics 4 (ADR-0195). The
+       bootstrap is a same-origin file because the CSP refuses inline
+       script; the page says what is measured in its footer. -->
+  <meta name="google-site-verification" content="rkE2Mg0ghcZ-H_UVv6_2hvQBgS3XpRj09SdzxDdAQlQ" />
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-NQTG8SG4W4"></script>
+  <script src="analytics.js"></script>
   <!-- Structured data (ADR-0171). Data blocks are not executed, so the
        CSP's script-src does not apply to them. The FAQPage repeats the
        visible FAQ below word for word; page.test.mjs holds them equal. -->
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "dbboard", "applicationCategory": "DeveloperApplication", "operatingSystem": "Windows 10+, macOS 13+", "url": "https://meta-taro.github.io/dbboard/", "downloadUrl": "https://github.com/meta-taro/dbboard/releases/latest", "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "codeRepository": "https://github.com/meta-taro/dbboard", "image": "https://meta-taro.github.io/dbboard/screenshots/query-light.png"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "dbboard", "url": "https://meta-taro.github.io/dbboard/", "inLanguage": "en", "description": "dbboard is a free, open-source desktop database client for Windows and macOS: one window for MySQL/MariaDB, PostgreSQL, Neon, Supabase, Aurora DSQL, Turso/libSQL, CockroachDB, Cloudflare D1, Cloud Firestore, MongoDB and the Redis-compatible stores, and a read-only MCP server that lets an AI agent read them."}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "dbboard", "applicationCategory": "DeveloperApplication", "operatingSystem": "Windows 10+, macOS 13+", "url": "https://meta-taro.github.io/dbboard/", "downloadUrl": "https://github.com/meta-taro/dbboard/releases/latest", "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "codeRepository": "https://github.com/meta-taro/dbboard", "image": "https://meta-taro.github.io/dbboard/screenshots/query-light.png", "description": "dbboard is a free, open-source desktop database client for Windows and macOS: one window for MySQL/MariaDB, PostgreSQL, Neon, Supabase, Aurora DSQL, Turso/libSQL, CockroachDB, Cloudflare D1, Cloud Firestore, MongoDB and the Redis-compatible stores, and a read-only MCP server that lets an AI agent read them."}</script>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What is dbboard?", "acceptedAnswer": {"@type": "Answer", "text": "dbboard is a free, open-source desktop database client for Windows and macOS. One window queries PostgreSQL, MySQL/MariaDB, serverless databases such as Neon, Supabase, Turso, Cloudflare D1 and Aurora DSQL, the document stores Cloud Firestore and MongoDB, and Redis-compatible stores. It also ships dbboard-mcp, an MCP server that lets an AI agent read the same databases."}}, {"@type": "Question", "name": "Which databases does it connect to?", "acceptedAnswer": {"@type": "Answer", "text": "Turso/libSQL, Turso Cloud, Cloudflare D1, PostgreSQL, CockroachDB, Neon, Supabase, AWS Aurora DSQL, MySQL/MariaDB, Cloud Firestore, MongoDB, TerminusDB, and Redis, Valkey, Amazon MemoryDB, Amazon ElastiCache and Upstash. Dolt has its own entry in the connection list (MySQL underneath), and its commit history can be browsed, as can the history of MariaDB system-versioned tables and of TerminusDB. The document stores, TerminusDB and the Redis-compatible stores are read-only."}}, {"@type": "Question", "name": "Is it free, and do I need an account?", "acceptedAnswer": {"@type": "Answer", "text": "It is free and MIT-licensed, and there is no account: dbboard is self-hosted only, with no service behind it. Connections live in a file on your machine and their passwords in the operating system's keychain."}}, {"@type": "Question", "name": "Can an AI agent use my databases through it?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, through dbboard-mcp, an MCP server for agents such as Claude Code. It only reads unless you opt a connection in to writes, and even then grants, TRUNCATE and DROP are refused. It never returns a stored secret."}}, {"@type": "Question", "name": "Why does Windows or macOS warn me when I open it?", "acceptedAnswer": {"@type": "Answer", "text": "The builds are not code-signed, by decision: a signing certificate is a recurring purchase this project does not make. The warning is expected on every release. Check the download against its published checksum, then allow it through."}}]}</script>
   <link rel="icon" href="dbboard-logo-256.png">
   <style>
@@ -133,8 +153,8 @@
     .pair-icon { width: 72px; height: 72px; flex: none; border-radius: 14px; }
     .pair-body { min-width: 0; }
     .pair h3 { margin: .1rem 0 .4rem; font-size: 1.05rem; }
-    .pair h3 a { text-decoration: none; }
-    .pair h3 a:hover { text-decoration: underline; }
+    /* Underlined like every other link: in a heading it is otherwise told
+       apart by colour alone (Lighthouse link-in-text-block). */
     .pair p { margin: 0; color: var(--muted); font-size: .92rem; }
     @media (max-width: 34rem) { .pair { flex-direction: column; } }
     .table-scroll { overflow-x: auto; }
@@ -168,11 +188,16 @@
     }
     figcaption { color: var(--muted); font-size: .88rem; margin-top: .5rem; }
     .status { color: var(--muted); padding: 1rem 0; }
+    /* Hidden until a keyboard user reaches it first (WCAG 2.4.1). */
+    .skip { position: absolute; left: .5rem; top: -3rem; padding: .5rem .75rem; background: var(--accent); color: var(--accent-fg); border-radius: 6px; z-index: 10; }
+    .skip:focus { top: .5rem; }
     footer { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); color: var(--muted); font-size: .88rem; }
     footer a { margin-right: 1rem; }
+    .footnote { color: var(--muted); font-size: .82rem; margin: 1rem 0 0; }
   </style>
 </head>
 <body>
+  <a class="skip" href="#main">Skip to content</a>
   <div class="wrap">
     <header>
       <!-- The product name stops here. Someone arriving has not heard it yet,
@@ -202,6 +227,8 @@
         databases.
       </p>
     </header>
+
+    <main id="main">
 
     <!-- Before the download buttons, not after: these binaries are unsigned,
          and asking someone to click through a SmartScreen warning for an app
@@ -370,7 +397,7 @@
       Every release ships a <code>SHA256SUMS.txt</code> covering all
       artifacts. Compare your download against it before running:
     </p>
-    <pre>
+    <pre tabindex="0">
 # Linux / macOS
 sha256sum -c SHA256SUMS.txt
 
@@ -405,7 +432,7 @@ sha256sum -c SHA256SUMS.txt
       <a href="https://github.com/meta-taro/dbboard/releases/latest">latest
       release</a>, put it somewhere stable, then register it in one line:
     </p>
-    <pre>
+    <pre tabindex="0">
 # Windows (PowerShell)
 claude mcp add dbboard --scope user -- "$env:LOCALAPPDATA/dbboard/dbboard-mcp.exe"
 
@@ -516,11 +543,14 @@ claude mcp add dbboard --scope user -- "$HOME/.local/bin/dbboard-mcp"</pre>
     <p>The builds are not code-signed, by decision: a signing certificate is a recurring purchase this project does not make. The warning is expected on every release. Check the download against its published checksum, then allow it through.</p>
     </section>
 
+    </main>
+
     <footer>
       <a id="all-releases" href="https://github.com/meta-taro/dbboard/releases">All releases</a>
       <a href="https://github.com/meta-taro/dbboard">Source on GitHub</a>
       <a href="https://github.com/meta-taro/dbboard#readme">Docs</a>
     </footer>
+    <p id="analytics-note" class="footnote">This page uses Google Analytics to count visits and see where they come from, which sets cookies in your browser. Nothing you type is sent, and the app itself carries no analytics. To stop it, block cookies for this site or install Google's <a href="https://tools.google.com/dlpage/gaoptout">opt-out add-on</a>.</p>
   </div>
 
   <!-- A module so the pure helpers can be unit-tested; still

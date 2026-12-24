@@ -35,6 +35,11 @@ public API is the HTTP contract in
   "keeps only its latest value" note. Explicit period columns are found
   through `information_schema.PERIODS` on MariaDB 11.4 and later; older
   servers are read with the implicit `row_start` / `row_end` names.
+  Versioned tables are listed in the sidebar with the rest; MariaDB
+  reports their type as `SYSTEM VERSIONED`, and the listing used to keep
+  only `BASE TABLE`, so they could not be opened. A row is named by its
+  primary key without the period's end column, which MariaDB adds to the
+  key (ADR-0194).
 - **XTDB is recognised over its PostgreSQL wire** (ADR-0193). Add an
   XTDB node as a PostgreSQL connection; the adapter asks the server at
   connect whether it is XTDB and, when it is, reads it the way XTDB
@@ -68,6 +73,16 @@ public API is the HTTP contract in
 
 ### Fixed
 
+- **The Commits and Review tabs follow an edit or a reconnect.** Whether a
+  connection keeps history was asked once per connection id, so a
+  connection that could not connect, then was repaired from its edit form
+  or reconnected, showed no Commits tab until the app was restarted.
+- **A connection whose stored secret is gone can be repaired from its edit
+  form.** Saving with the password left blank keeps the stored one, and
+  when nothing was stored the save failed with *no secret stored for
+  reference*, so the one form that could fix the connection refused to.
+  Now a missing secret means there is no password to keep, and the
+  connection is saved as the form describes it.
 - **A second profile no longer touches the first one's keychain item on
   macOS** (ADR-0190). Since v0.27.0 every secret lives in one keychain item,
   and a profile chosen with `DBBOARD_CONFIG_DIR` used that same item: saving
