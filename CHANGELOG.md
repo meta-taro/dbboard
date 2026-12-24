@@ -11,6 +11,18 @@ public API is the HTTP contract in
 
 ### Added
 
+- **TerminusDB connections, read-only, with their commit history**
+  (ADR-0197). Pick *TerminusDB* in the add-connection form and give the
+  server URL, the team (`admin` when blank), a database or none to list
+  the team's databases, the user and the password, which is kept in the OS
+  keychain. A document class is a table and a document a row; a query is
+  TerminusDB's own document query as JSON, and "Select top 100" writes one
+  for you. WOQL is refused, because it can write, and the adapter has no
+  code that could send a write at all. The *Commits* tab shows the log, the
+  documents a commit added, changed or removed, every version of one
+  document and who last changed it. Plain `http` is accepted only for this
+  machine. The HTTP contract gains the adapter id `"terminusdb"`, and
+  agents see the kind `terminusdb`.
 - **A MariaDB connection with system-versioned tables gets the Commits
   tab** (ADR-0189). The adapter asks once at connect time whether the login
   can see a table created `WITH SYSTEM VERSIONING`, and when it can, reads

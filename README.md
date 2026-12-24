@@ -14,8 +14,8 @@ agent read them.**
 
 dbboard is a desktop database client for Windows and macOS. It speaks Postgres
 (and Neon, Supabase, CockroachDB, Aurora DSQL), MySQL / MariaDB, Turso /
-libSQL, Cloudflare D1, Cloud Firestore, MongoDB and Redis-compatible stores
-(Redis, Valkey, Amazon MemoryDB, Amazon ElastiCache, Upstash), keeps every password in the
+libSQL, Cloudflare D1, Cloud Firestore, MongoDB, TerminusDB and Redis-compatible
+stores (Redis, Valkey, Amazon MemoryDB, Amazon ElastiCache, Upstash), keeps every password in the
 operating system's keychain, and ships a separate MCP server so that Claude and
 other agents can read the same databases without being able to change them.
 
@@ -102,7 +102,7 @@ result, a statement that reads that table's rows one for one; picking it puts
 the statement in the editor and runs it, and those rows take edits.
 
 **See what changed.** A database that keeps its own history gets a
-*Commits* tab: Dolt, and MariaDB with system-versioned tables. Pick a
+*Commits* tab: Dolt, MariaDB with system-versioned tables, and TerminusDB. Pick a
 change to see the rows it added, modified or removed, each changed cell
 beside its old value, or open one row to see every value it has had. A
 MariaDB table has no commits, so each change is named by the time it was
@@ -133,7 +133,7 @@ for external AI agents (ADR-0046) — read-only unless you opt a connection
 in, and never for privilege changes, `TRUNCATE` or `DROP` (ADR-0087).
 The Turso, Cloudflare
 D1, CockroachDB, Neon, Supabase, AWS Aurora DSQL, MySQL / MariaDB,
-Cloud Firestore, MongoDB and Redis-compatible adapters all ship over the local HTTP backend. See
+Cloud Firestore, MongoDB, TerminusDB and Redis-compatible adapters all ship over the local HTTP backend. See
 [`CHANGELOG.md`](CHANGELOG.md) for what
 landed and [`docs/roadmap.md`](docs/roadmap.md) for the next phase.
 
@@ -184,8 +184,10 @@ saved password ([ADR-0179](docs/decisions.md)).
 - MongoDB (document store, official driver — read-only)
 - Redis-compatible stores: Redis, Valkey, Amazon MemoryDB, Amazon
   ElastiCache, Upstash (key-value, RESP — read-only)
+- TerminusDB (document graph, HTTP API — read-only, with its commit
+  history)
 
-All ten adapters ship today. The four pg-wire flavors share the
+All eleven adapters ship today. The four pg-wire flavors share the
 generic `dbboard-postgres` adapter (`sqlx` + `tls-rustls-ring`),
 differing only in the runtime label exposed by `DatabaseAdapter::id()`
 (`"postgres"`, `"neon"`, `"supabase"`, `"aurora-dsql"`) so the
@@ -245,6 +247,20 @@ and over TLS. A store inside a private network is reached through an SSH
 bastion: every node the cluster names is forwarded on its own, and the URL
 keeps the host its TLS certificate names. See [ADR-0166](docs/decisions.md)
 and [ADR-0167](docs/decisions.md).
+
+TerminusDB is the fourth, a document graph database with git-like commits,
+reached over its own HTTP API. Like Firestore it is **read-only by
+construction**: the crate can build only reads, plus the diff, which computes
+and stores nothing. A document class is a table and a document a row, with
+`@id` and the class's properties as the columns. A query is TerminusDB's own
+document query as JSON — `{"type": "Product", "query": {"sku": "RG-1"}}` —
+and WOQL is refused, because the same request that reads can write. Its
+commits fill the *Commits* tab: the log, a diff between two commits, every
+version of one document and who last changed it. The connection takes a
+server URL, a team (`admin` when blank), an optional database (blank lists
+the team's databases), a user and a password, which goes to the OS keychain;
+plain `http` is accepted only for this machine. See
+[ADR-0197](docs/decisions.md).
 
 Aurora DSQL also has a second connection kind, `aurora-dsql-iam`
 ([ADR-0036](docs/decisions.md)): instead of a manually supplied URL

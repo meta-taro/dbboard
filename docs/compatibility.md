@@ -92,6 +92,21 @@ DNS, so rewriting a single host to a loopback forward leaves the driver
 failing over to members the tunnel never covered — it appears to work,
 then silently stops.
 
+### TerminusDB
+
+Read-only over its HTTP document API (ADR-0197). Runtime adapter id is
+`"terminusdb"`.
+
+| Server | Tier 1 | Tier 2 | Notes |
+|---|---|---|---|
+| TerminusDB | `12.0.x` | — | Live test `crates/dbboard-terminusdb/tests/terminusdb_live.rs`, gated on `DBBOARD_TERMINUSDB_URL` (credentials in the URL); run `docker run --rm -p 127.0.0.1:6363:6363 -e TERMINUSDB_ADMIN_PASS=root terminusdb/terminusdb-server`. Checked against 12.0.9. |
+| TerminusCMS (hosted) | — | — | Same API in principle, untested here. |
+
+Queries are document queries as JSON (`{"type": "Product", "query": {…}}`);
+WOQL is refused. The commit log, diffs, a document's versions and blame are
+read through the history view. Plain `http` is accepted only for a loopback
+host, because basic auth sends the password on every request.
+
 ### PostgreSQL-wire (CockroachDB / Neon / Supabase / Aurora DSQL / vanilla Postgres)
 
 Shared `dbboard-postgres` adapter on `sqlx 0.8 + tls-rustls-ring`.
