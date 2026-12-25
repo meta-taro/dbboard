@@ -71,13 +71,13 @@ export function findHits(text, words) {
   return hits;
 }
 
-const SLASH = new Set([".rs", ".ts", ".js", ".mjs", ".cjs", ".svelte", ".css", ".swift", ".kt", ".go", ".c", ".h"]);
+const SLASH = new Set([".rs", ".ts", ".mts", ".js", ".mjs", ".cjs", ".svelte", ".vue", ".scss", ".css", ".swift", ".kt", ".go", ".c", ".h"]);
 const HASH = new Set([".sh", ".toml", ".yml", ".yaml", ".py", ".rb"]);
-const MARKUP = new Set([".svelte", ".html", ".xml", ".svg"]);
+const MARKUP = new Set([".svelte", ".vue", ".html", ".xml", ".svg"]);
 
 function hashLanguage(path) {
   const name = basename(path);
-  return HASH.has(extname(path)) || path.startsWith(".cargo-husky/hooks/") || name === ".gitignore" || name === "Dockerfile";
+  return HASH.has(extname(path)) || path.startsWith(".cargo-husky/hooks/") || path.startsWith(".husky/") || name === ".gitignore" || name === "Dockerfile";
 }
 
 /** Whether a whole line of `path` is a comment. Trailing comments are not
@@ -191,7 +191,7 @@ function tryGit(args, cwd) {
 
 function canonical(cwd) {
   const url = tryGit(["remote", "get-url", "origin"], cwd) ?? "";
-  return /github\.com[:/]meta-taro\/dbboard(\.git)?$/.test(url);
+  return /github\.com[:/]meta-taro\/dbboard(-web)?(\.git)?$/.test(url);
 }
 
 /** The list, or a refusal when it is empty on the canonical repository. */

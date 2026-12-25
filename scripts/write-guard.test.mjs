@@ -181,6 +181,19 @@ test("consecutive added comment lines are one comment; code splits them", () => 
   );
 });
 
+test("Vue and husky files have comments too", () => {
+  const diff = [
+    "+++ b/a.vue", "@@ -0,0 +1,2 @@", "+<!-- one -->", "+<div/>",
+    "+++ b/.husky/pre-commit", "@@ -0,0 +1 @@", "+# two",
+  ].join("\n");
+  assert.equal(commentGroups(diff).length, 2);
+});
+
+test("the web sibling is a canonical repository too", () => {
+  const { dir } = repo("git@github.com:meta-taro/dbboard-web.git");
+  assert.equal(run(["require-list"], { cwd: dir, words: list([]) }).code, 1);
+});
+
 test("a URL inside code is not a comment", () => {
   const diff = ["+++ b/a.ts", "@@ -0,0 +1 @@", '+const u = "https://x.invalid";'].join("\n");
   assert.equal(commentGroups(diff).length, 0);
