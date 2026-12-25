@@ -7,7 +7,9 @@ public API is the HTTP contract in
 [`docs/api-contract.md`](docs/api-contract.md) (see
 [ADR-0011](docs/decisions.md)).
 
-## [Unreleased] — History of MariaDB system-versioned tables
+## [Unreleased]
+
+## [0.34.0] — 2026-12-24 — History of MariaDB system-versioned tables
 
 ### Added
 
