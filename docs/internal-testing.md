@@ -119,7 +119,7 @@ Please include:
    are tracked.
 5. A **screenshot** if the problem is visual.
 
-Send it wherever the maintainer asked you to (the handoff message will say).
+Send it to the place the handoff message names.
 
 ---
 

@@ -34,6 +34,9 @@ fi
 echo "[pre-push] bash .github/scripts/oss-placement-check.sh"
 bash .github/scripts/oss-placement-check.sh
 
+# An empty word list fails here instead of letting every scan skip (ADR-0198).
+echo "[pre-push] node scripts/write-guard.mjs require-list"
+node scripts/write-guard.mjs require-list
 
 echo "[pre-push] cargo build --release"
 cargo build --release
