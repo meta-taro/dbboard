@@ -373,7 +373,7 @@ mod tests {
         }
     }
 
-    /// The prefilter reads two words, so the DDL the maintainer asked for must
+    /// The prefilter reads two words, so ordinary table DDL must
     /// not be caught by the `CREATE` / `ALTER` arms meant for principals.
     #[test]
     fn the_prefilter_does_not_catch_table_ddl() {

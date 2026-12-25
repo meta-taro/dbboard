@@ -132,6 +132,21 @@ The pre-commit hook refuses to commit when `user.email` is not a noreply
 address, and CI re-checks the commits each push or PR introduced. Neither
 touches existing history — see below.
 
+## Provenance: write-guard (ADR-0198)
+
+`scripts/write-guard.mjs` is the companion check for names and roles that
+are not PII in the strict sense, and for attribution ("done because someone
+asked"). Its word list is separate from `.pii-denylist`: one regex per line,
+at `~/.claude/deny-words.txt` (or `$DBBOARD_DENY_WORDS`), and the
+`DENY_WORDS` secret in CI. To set the secret from the local file:
+
+```sh
+gh secret set DENY_WORDS < ~/.claude/deny-words.txt
+```
+
+On this repository an empty list fails the check instead of skipping it.
+`node scripts/write-guard.mjs tree` scans the tracked files by hand.
+
 ## Scope note: history
 
 CI scans HEAD, *new* commit messages, and the identity of *new* commits — not

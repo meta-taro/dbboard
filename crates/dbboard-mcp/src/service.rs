@@ -4009,9 +4009,10 @@ path = ":memory:"
         );
     }
 
-    /// The DDL the maintainer asked for by name (#137).
+    /// Table DDL is an ordinary write once a connection opts in: only
+    /// principal DDL is closed for good.
     #[tokio::test]
-    async fn run_write_applies_the_ddl_the_maintainer_asked_for() {
+    async fn run_write_applies_table_ddl() {
         let fx = seeded_turso_fixture_with_write(true).await;
         for sql in [
             "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)",
@@ -4024,8 +4025,8 @@ path = ":memory:"
         assert_eq!(tables.len(), 2);
     }
 
-    /// Opting in does not open the closed list. Both categories the
-    /// maintainer named stay refused, and say they are refused permanently
+    /// Opting in does not open the closed list. Both closed categories
+    /// stay refused, and say they are refused permanently
     /// so an agent stops instead of rephrasing.
     #[tokio::test]
     async fn opting_in_does_not_open_the_permanently_closed_list() {

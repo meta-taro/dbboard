@@ -5036,7 +5036,7 @@ these reached the UI in two inconsistent shapes:
   dbboard.<id>.url`). The message was also a plain `ui.colored_label`, so
   it could be neither selected nor copied.
 
-The maintainer asked for one rule across every app-side error: (1) show it
+The requirement is one rule across every app-side error: (1) show it
 in the active locale, (2) show the original English *alongside* the
 translation, and (3) make both **copyable** — selectable text plus a copy
 button — so a non-technical user can paste the English into a web search
@@ -5213,7 +5213,7 @@ sibling has its own deploy channel), so no cross-repo brief is needed.
 
 The app shipped a single visual theme (egui's default dark). Light/dark
 switching is a baseline expectation, and an **Auto** mode that follows the
-OS setting is the modern default. The maintainer asked for all three, with
+OS setting is the modern default. All three are offered, with
 the choice remembered across restarts.
 
 Two facts shaped the design:
@@ -6175,7 +6175,7 @@ constant to a persisted setting as a follow-up. The threshold is a judgement
 call — "how many rows is 'a lot'?" — that depends on the connection and the
 operator's patience, so a single baked-in number is wrong for someone whose
 routine dump is 800k rows (nagged every time) or 50k (never warned when they'd
-want to be). The maintainer asked for it to be user-changeable from the app.
+want to be). So it has to be user-changeable from the app.
 
 ### Decision
 
@@ -6719,7 +6719,7 @@ spacing slot read `TBD`, with only the brand accent (`#4F46E5`, from the logo)
 pinned. The app looked generic — not because egui is limiting, but because we
 had never applied a design.
 
-The maintainer asked to raise the visual quality after an initial
+The visual quality was raised after an initial
 performance-first framing. An HTML before/after mock was approved as the
 direction; this ADR records the Rust side of it.
 
@@ -6831,7 +6831,7 @@ reuse existing keys or locale-neutral proper nouns / multiplier symbols):
    round `500_000` reads `500 ×1K`); `compose_rows` recombines with a saturating
    multiply so an extreme mantissa cannot wrap the threshold to a small number
    and silently disable the huge-DB warning. **The metric stays a row count**
-   throughout — the maintainer asked for byte units, but `DumpPlan` carries no
+   throughout — byte units were wanted, but `DumpPlan` carries no
    byte estimate, so units here are multipliers on rows, not bytes.
 
 Supporting move: `ConnectionKind::adapter_label()` moves to the config layer
@@ -14346,8 +14346,8 @@ privileges on. Without a default database, `DATABASE()` is NULL, the comparison
 is never true, and the list comes back **empty, with no error**. The required
 field was what hid this.
 
-The maintainer asked for a tree across every engine that can see more than
-one database, and turned down a MySQL-only version.
+The tree covers every engine that can see more than
+one database; a MySQL-only version was turned down.
 
 **Decision.** Step one, MySQL, and the tree every later step reuses:
 
@@ -16303,3 +16303,70 @@ class covers its first 100 documents only.
 kind in the app. Branches other than `main`, and diffs between branches,
 are not read.
 
+
+## ADR-0198 — No provenance in comments or commit messages (2026-12-25)
+
+### Context
+
+A sibling public repository published, for about six weeks, source comments
+that named the person a change was made for and the internal roles that
+passed it on. The comments were meant to record a reason and recorded a
+person instead. A scan for such words existed there, but no repository had
+its word list configured, so the scan printed that it was skipping and
+reported green.
+
+A commit message is the more durable of the two places: it is public the
+moment it is pushed and stays in history after any later fix.
+
+### Decision
+
+`scripts/write-guard.mjs` refuses provenance at each place text enters the
+repository:
+
+- **Claude Code `PreToolUse`** on Edit, Write, MultiEdit and NotebookEdit
+  (`.claude/settings.json`). Exit 2 refuses the write. Only tracked,
+  non-ignored paths inside the repository are checked.
+- **pre-commit**: added lines of the staged diff.
+- **commit-msg**: the message. It must have a body saying why the change is
+  needed; trailers alone are not a body; merges are exempt. Every run of
+  consecutive comment lines the commit adds needs one line under a
+  `Comment intent:` heading (`- path:line: why it is needed`). When the
+  counts differ, the commit stops.
+- **CI** (`pii-scan.yml`): tracked files at HEAD, plus the message, added
+  lines and comment intent of each commit the push or pull request
+  introduces. This also covers commits created on GitHub, which never run a
+  local hook. Body and intent apply only to commits whose tree already holds
+  the guard, so older history is left as written.
+
+Refused everywhere: the words in the word list, and attribution phrases (the
+Japanese forms "instruction / request / wish / remark *of* someone", and an
+English maintainer or owner "asked / wanted / requested"). In code comments
+a parenthesis holding nothing but a date is also refused; the date belongs
+in the commit.
+
+The word list holds names, so it is not in the repository:
+`$DBBOARD_DENY_WORDS`, else `~/.claude/deny-words.txt`, and the
+`DENY_WORDS` secret in CI. It has one extended regex per line. On a clone
+whose `origin` is this repository, an empty or missing list fails the
+check. The pre-push hook checks for it too. A fork's clone is only told
+that the list is missing.
+
+Exempt, with the reason next to the pattern in the script: the guard and its
+test, which hold the patterns as definitions; and Lighthouse reports, whose
+base64 screenshots contain short list words by chance.
+
+### Consequences
+
+- A comment is written only for what the code cannot say: a constraint, a
+  trap, something left out on purpose, or an outside specification. Who asked
+  for it goes nowhere. When it changed goes in the commit, and the options
+  that were weighed go here.
+- Every commit carries a body, and a commit that adds comments also lists
+  them. This makes each commit slower to write; that is the intended
+  trade.
+- Whole-line comments are counted; trailing comments are not, because `//`
+  inside a string literal cannot be told apart from one.
+- Existing text was reworded where it attributed a change to someone (three
+  code comments, one test name, six sentences in this log and one in
+  `docs/internal-testing.md`). History is not rewritten. Four old commit
+  messages still contain an internal role name.
