@@ -119,14 +119,14 @@ jobs:
           sh scripts/pii-scan.sh --identity "$RANGE"
 
       # Names, roles and attribution phrases (ADR-0198). The list is a regex
-      # per line held in the DENY_WORDS secret; on this repository an empty
+      # per line held in the OSS_DENY_WORDS secret; on this repository an empty
       # secret fails the job, because a scan that skips and reports green is
       # how such words were published before. A fork's pull request has no
       # secrets, so it is left to the run after merge.
       - name: write-guard (tracked files and new commits)
         if: github.event.pull_request.head.repo.fork != true
         env:
-          DENY_WORDS: ${{ secrets.DENY_WORDS }}
+          DENY_WORDS: ${{ secrets.OSS_DENY_WORDS }}
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}

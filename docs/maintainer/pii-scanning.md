@@ -138,10 +138,10 @@ touches existing history — see below.
 are not PII in the strict sense, and for attribution ("done because someone
 asked"). Its word list is separate from `.pii-denylist`: one regex per line,
 at `~/.claude/deny-words.txt` (or `$DBBOARD_DENY_WORDS`), and the
-`DENY_WORDS` secret in CI. To set the secret from the local file:
+`OSS_DENY_WORDS` secret in CI. To set the secret from the local file:
 
 ```sh
-gh secret set DENY_WORDS < ~/.claude/deny-words.txt
+gh secret set OSS_DENY_WORDS < ~/.claude/deny-words.txt
 ```
 
 On this repository an empty list fails the check instead of skipping it.

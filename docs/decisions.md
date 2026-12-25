@@ -16346,7 +16346,7 @@ in the commit.
 
 The word list holds names, so it is not in the repository:
 `$DBBOARD_DENY_WORDS`, else `~/.claude/deny-words.txt`, and the
-`DENY_WORDS` secret in CI. It has one extended regex per line. On a clone
+`OSS_DENY_WORDS` secret in CI. It has one extended regex per line. On a clone
 whose `origin` is this repository, an empty or missing list fails the
 check. The pre-push hook checks for it too. A fork's clone is only told
 that the list is missing.
