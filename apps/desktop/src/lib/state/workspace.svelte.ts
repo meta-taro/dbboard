@@ -60,6 +60,11 @@ class Workspace {
   error = $state('');
   loadingTables = $state(false);
   reconnecting = $state(false);
+  /** Moves whenever the connection in view may have changed under the same
+   *  id: the list was re-read after an edit, or it was reconnected. What is
+   *  asked once per connection (whether it keeps history, ADR-0165) follows
+   *  this, so a repaired connection shows its Commits tab without a restart. */
+  revision = $state(0);
 
   /** A request to load SQL into the query editor and run it — raised by the
    *  sidebar context menu ("Select top 100"), consumed by the Query panel.
@@ -96,6 +101,7 @@ class Workspace {
   async refreshConnections(): Promise<void> {
     try {
       this.connections = await listConnections();
+      this.revision += 1;
       await this.#loadMarks();
       const survived = this.connections.some((c) => c.id === this.connectionId);
       if (survived) {
@@ -182,6 +188,7 @@ class Workspace {
     this.reconnecting = true;
     try {
       await reconnectConnection(this.connectionId);
+      this.revision += 1;
       this.error = '';
       this.databaseTables = {};
       await this.#loadTree();

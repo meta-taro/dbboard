@@ -30,19 +30,60 @@ pub const ONE_ITEM_REF: &str = "dbboard.all-secrets";
 #[derive(Debug)]
 pub struct OneItemStore<B> {
     backend: B,
+    /// The backend reference the map lives under: [`ONE_ITEM_REF`], or a
+    /// profile's own item ([`profile_item_ref`]).
+    item: String,
     lock: Mutex<()>,
+}
+
+/// The item a profile chosen with `DBBOARD_CONFIG_DIR` keeps its secrets
+/// in, so that it never reads or rewrites the default profile's item.
+///
+/// One item per profile is what makes a second profile safe at all: with a
+/// single shared item, saving one demo connection rewrote the item holding
+/// every real password, and asked the keychain to let it do so. The suffix
+/// is a stable hash of the directory as given, so the same directory finds
+/// the same item on every launch, and from `dbboard-mcp` as from the app.
+#[must_use]
+pub fn profile_item_ref(config_dir: &str) -> String {
+    // FNV-1a, 64-bit: stable across releases and platforms, which the
+    // standard library's hasher does not promise.
+    let hash = config_dir.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
+    });
+    format!("{ONE_ITEM_REF}.profile-{hash:016x}")
 }
 
 impl<B: SecretStore> OneItemStore<B> {
     pub fn new(backend: B) -> Self {
+        Self::in_item(backend, ONE_ITEM_REF.to_owned())
+    }
+
+    /// A store whose map lives under `item` instead of [`ONE_ITEM_REF`].
+    pub fn in_item(backend: B, item: String) -> Self {
         Self {
             backend,
+            item,
             lock: Mutex::new(()),
         }
     }
 
+    /// Whether secrets stored one per item by a version before ADR-0179 can
+    /// be here. Only the default profile has any: a named profile looking
+    /// for them would read, or delete, the default profile's secrets, and
+    /// ask the keychain for each one.
+    fn has_older_copies(&self) -> bool {
+        self.item == ONE_ITEM_REF
+    }
+
+    /// Whether `key_ref` names an item that holds a map, this one's or the
+    /// default profile's. Neither may be read or written as one secret.
+    fn is_reserved(&self, key_ref: &str) -> bool {
+        key_ref == self.item || key_ref == ONE_ITEM_REF
+    }
+
     fn load(&self) -> Result<BTreeMap<String, String>, SecretError> {
-        let raw = match self.backend.get(ONE_ITEM_REF) {
+        let raw = match self.backend.get(&self.item) {
             Ok(raw) => raw,
             Err(SecretError::NotFound(_)) => return Ok(BTreeMap::new()),
             Err(e) => return Err(e),
@@ -50,17 +91,17 @@ impl<B: SecretStore> OneItemStore<B> {
         // An item that does not parse is never overwritten: writing an
         // empty map over it would delete every saved password at once.
         serde_json::from_str(&raw).map_err(|e| SecretError::Backend {
-            key_ref: ONE_ITEM_REF.to_owned(),
+            key_ref: self.item.clone(),
             source: Box::new(e),
         })
     }
 
     fn save(&self, map: &BTreeMap<String, String>) -> Result<(), SecretError> {
         let raw = serde_json::to_string(map).map_err(|e| SecretError::Backend {
-            key_ref: ONE_ITEM_REF.to_owned(),
+            key_ref: self.item.clone(),
             source: Box::new(e),
         })?;
-        self.backend.set(ONE_ITEM_REF, &raw)
+        self.backend.set(&self.item, &raw)
     }
 
     fn guard(&self) -> std::sync::MutexGuard<'_, ()> {
@@ -79,13 +120,16 @@ fn reserved(key_ref: &str) -> SecretError {
 
 impl<B: SecretStore> SecretStore for OneItemStore<B> {
     fn get(&self, key_ref: &str) -> Result<String, SecretError> {
-        if key_ref == ONE_ITEM_REF {
+        if self.is_reserved(key_ref) {
             return Err(reserved(key_ref));
         }
         let _guard = self.guard();
         let mut map = self.load()?;
         if let Some(value) = map.get(key_ref) {
             return Ok(value.clone());
+        }
+        if !self.has_older_copies() {
+            return Err(SecretError::NotFound(key_ref.to_owned()));
         }
         let value = self.backend.get(key_ref)?;
         map.insert(key_ref.to_owned(), value.clone());
@@ -96,7 +140,7 @@ impl<B: SecretStore> SecretStore for OneItemStore<B> {
     }
 
     fn set(&self, key_ref: &str, value: &str) -> Result<(), SecretError> {
-        if key_ref == ONE_ITEM_REF {
+        if self.is_reserved(key_ref) {
             return Err(reserved(key_ref));
         }
         let _guard = self.guard();
@@ -105,12 +149,14 @@ impl<B: SecretStore> SecretStore for OneItemStore<B> {
         self.save(&map)?;
         // The old per-item copy now holds a stale value. Removing it keeps
         // an older build from connecting with the previous password.
-        let _ = self.backend.delete(key_ref);
+        if self.has_older_copies() {
+            let _ = self.backend.delete(key_ref);
+        }
         Ok(())
     }
 
     fn delete(&self, key_ref: &str) -> Result<(), SecretError> {
-        if key_ref == ONE_ITEM_REF {
+        if self.is_reserved(key_ref) {
             return Err(reserved(key_ref));
         }
         let _guard = self.guard();
@@ -118,6 +164,13 @@ impl<B: SecretStore> SecretStore for OneItemStore<B> {
         let in_map = map.remove(key_ref).is_some();
         if in_map {
             self.save(&map)?;
+        }
+        if !self.has_older_copies() {
+            return if in_map {
+                Ok(())
+            } else {
+                Err(SecretError::NotFound(key_ref.to_owned()))
+            };
         }
         match self.backend.delete(key_ref) {
             Ok(()) => Ok(()),
@@ -176,6 +229,40 @@ mod tests {
             store.backend.inner.get("dbboard.a.url"),
             Err(SecretError::NotFound(_))
         ));
+    }
+
+    #[test]
+    fn a_profile_keeps_its_secrets_out_of_the_default_item() {
+        let item = profile_item_ref("/tmp/dbboard-demo/config");
+        let store = OneItemStore::in_item(Counting::default(), item.clone());
+        store.set("dbboard.demo.url", "mysql://demo").unwrap();
+
+        assert_eq!(store.get("dbboard.demo.url").unwrap(), "mysql://demo");
+        assert!(store.backend.inner.get(&item).is_ok());
+        assert!(matches!(
+            store.backend.inner.get(ONE_ITEM_REF),
+            Err(SecretError::NotFound(_))
+        ));
+        // A per-secret item of the default profile is not looked at.
+        store
+            .backend
+            .inner
+            .set("dbboard.real.url", "secret")
+            .unwrap();
+        assert!(matches!(
+            store.get("dbboard.real.url"),
+            Err(SecretError::NotFound(_))
+        ));
+        // Nor changed or removed through it.
+        store.set("dbboard.real.url", "other").unwrap();
+        store.delete("dbboard.real.url").unwrap();
+        assert_eq!(
+            store.backend.inner.get("dbboard.real.url").unwrap(),
+            "secret"
+        );
+        // Neither map can be read or written as a single secret.
+        assert!(store.get(ONE_ITEM_REF).is_err());
+        assert!(store.set(&item, "x").is_err());
     }
 
     #[test]

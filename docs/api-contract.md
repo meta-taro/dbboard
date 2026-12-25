@@ -95,18 +95,23 @@ optional features to surface without probing each one individually.
   | `"d1"` | Cloudflare D1 |
   | `"postgres"` | Postgres |
   | `"mysql"` | MySQL (ADR-0068) |
+  | `"dolt"` | Dolt, over the MySQL adapter (ADR-0191) |
   | `"neon"` | Neon (ADR-0018) |
   | `"supabase"` | Supabase (ADR-0019) |
   | `"aurora-dsql"` | AWS Aurora DSQL (ADR-0021, ADR-0036) |
   | `"firestore"` | Cloud Firestore (ADR-0091, ADR-0093) |
   | `"mongodb"` | MongoDB (ADR-0096) |
   | `"redis"` | Redis-compatible stores: Redis, Valkey, Amazon MemoryDB, Amazon ElastiCache, Upstash (ADR-0166) |
+  | `"terminusdb"` | TerminusDB, read-only over its HTTP document API (ADR-0197) |
 
   The three Postgres-wire flavours (`neon`, `supabase`, `aurora-dsql`)
   speak the same protocol as `postgres` and differ only in this label,
   so a client that only cares about dialect may treat them as
   `postgres`. Both Aurora DSQL credential paths — pre-signed URL and
-  agent-minted IAM token — report `"aurora-dsql"`.
+  agent-minted IAM token — report `"aurora-dsql"`. In the same way
+  `dolt` is the MySQL wire and dialect under its own label, so it may be
+  treated as `mysql`. A server reached through a plain MySQL connection
+  still reports `"mysql"`, even when it is Dolt.
 - `capabilities` is a [`Capabilities`](#capabilities) object. Flags are
   set per adapter; there is no version at which they are uniformly
   `false`.

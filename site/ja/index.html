@@ -3,9 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>dbboard をダウンロード</title>
-  <meta name="description" content="dbboard は無料・オープンソースのデスクトップ用データベースクライアントです（Windows・macOS）。MySQL/MariaDB、PostgreSQL、Neon、Supabase、Aurora DSQL、Turso/libSQL、CockroachDB、Cloudflare D1、Cloud Firestore、MongoDB、Redis 互換のストアに 1 つの窓でつなぎます。AI エージェント向けの読み取り専用 MCP サーバ dbboard-mcp も同梱。">
+  <title>dbboard — Windows・macOS 用の無料・オープンソースのデスクトップ用データベースクライアント</title>
+  <meta name="description" content="dbboard は Windows・macOS 用の無料・オープンソースのデスクトップ用データベースクライアントです。MySQL/MariaDB、PostgreSQL、Neon、Supabase、Aurora DSQL、Turso/libSQL、CockroachDB、Cloudflare D1、Cloud Firestore、MongoDB、Redis 互換のストアを 1 つの窓で扱い、AI エージェントが同じデータベースを読める読み取り専用の MCP サーバも同梱します。">
+  <meta name="robots" content="index,follow,max-image-preview:large">
   <link rel="canonical" href="https://meta-taro.github.io/dbboard/ja/">
+  <link rel="sitemap" type="application/xml" href="https://meta-taro.github.io/dbboard/sitemap.xml">
+  <!-- The short, plain-text account of the product written for AI agents. -->
+  <link rel="alternate" type="text/plain" title="llms.txt" href="https://meta-taro.github.io/dbboard/llms.txt">
   <!-- Both pages point at each other, and each names itself. Without the
        x-default a crawler has to guess which one to show someone whose
        language it does not recognise; English is the source text. -->
@@ -18,27 +22,43 @@
        something other than a bare link. -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="dbboard">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:locale:alternate" content="en_US">
   <meta property="og:url" content="https://meta-taro.github.io/dbboard/ja/">
-  <meta property="og:title" content="Download dbboard — desktop database client">
-  <meta property="og:description" content="Free and open source. Windows .exe and macOS .dmg for MySQL, PostgreSQL, Neon, Supabase, Aurora DSQL, Turso, Cloudflare D1, Firestore and MongoDB — plus a read-only MCP server for AI agents.">
-  <!-- The screenshot rather than the logo: a preview card is the one place the
-       app gets shown to someone who did not go looking for it. Absolute by
-       necessity -- the crawler fetching it has no page to resolve against. -->
-  <meta property="og:image" content="https://meta-taro.github.io/dbboard/screenshots/query-light.png">
-  <meta property="og:image:width" content="1360">
-  <meta property="og:image:height" content="860">
-  <meta property="og:image:alt" content="dbboard running a JOIN across two tables, with 119 rows in the result grid.">
+  <meta property="og:title" content="dbboard — Windows・macOS 用の無料・オープンソースのデスクトップ用データベースクライアント">
+  <meta property="og:description" content="dbboard は Windows・macOS 用の無料・オープンソースのデスクトップ用データベースクライアントです。MySQL/MariaDB、PostgreSQL、Neon、Supabase、Aurora DSQL、Turso/libSQL、CockroachDB、Cloudflare D1、Cloud Firestore、MongoDB、Redis 互換のストアを 1 つの窓で扱い、AI エージェントが同じデータベースを読める読み取り専用の MCP サーバも同梱します。">
+  <!-- The app on screen, with the one line beside it, rather than the logo:
+       a preview card is the one place the app gets shown to someone who did
+       not go looking for it. Each language has its own card, the Japanese one
+       showing the app in Japanese. Absolute by necessity -- the crawler
+       fetching it has no page to resolve against. -->
+  <meta property="og:image" content="https://meta-taro.github.io/dbboard/og-ja.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="日本語表示の dbboard で問い合わせと結果の表を開いた画面に、「データベースを 1 つの窓に。AI エージェントにも安全に読ませる。」の一文。">
   <meta name="twitter:card" content="summary_large_image">
-  <!-- Defense-in-depth (ADR-0047): scripts are same-origin only (no inline
-       script is allowed, so an injected one cannot run), network egress is
-       pinned to the GitHub Releases API, and there is no base/form surface.
-       GitHub Pages can't set response headers, so this rides as a meta tag. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://api.github.com; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta name="twitter:title" content="dbboard — Windows・macOS 用の無料・オープンソースのデスクトップ用データベースクライアント">
+  <meta name="twitter:description" content="dbboard は Windows・macOS 用の無料・オープンソースのデスクトップ用データベースクライアントです。MySQL/MariaDB、PostgreSQL、Neon、Supabase、Aurora DSQL、Turso/libSQL、CockroachDB、Cloudflare D1、Cloud Firestore、MongoDB、Redis 互換のストアを 1 つの窓で扱い、AI エージェントが同じデータベースを読める読み取り専用の MCP サーバも同梱します。">
+  <meta name="twitter:image" content="https://meta-taro.github.io/dbboard/og-ja.png">
+  <meta name="twitter:image:alt" content="日本語表示の dbboard で問い合わせと結果の表を開いた画面に、「データベースを 1 つの窓に。AI エージェントにも安全に読ませる。」の一文。">
+  <!-- Defense-in-depth (ADR-0047): no inline script is allowed, so an
+       injected one cannot run; scripts are same-origin plus the one host
+       gtag.js comes from, and network egress is the GitHub Releases API plus
+       Google Analytics (ADR-0195). There is no base/form surface. GitHub
+       Pages can't set response headers, so this rides as a meta tag. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.googletagmanager.com; connect-src https://api.github.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' https://*.google-analytics.com https://*.googletagmanager.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <!-- Search Console ownership, and Google Analytics 4 (ADR-0195). The
+       bootstrap is a same-origin file because the CSP refuses inline
+       script, deferred, and it fetches gtag.js only after the page has
+       loaded; the page says what is measured in its footer. -->
+  <meta name="google-site-verification" content="rkE2Mg0ghcZ-H_UVv6_2hvQBgS3XpRj09SdzxDdAQlQ" />
+  <script defer src="../analytics.js"></script>
   <!-- Structured data (ADR-0171). Data blocks are not executed, so the
        CSP's script-src does not apply to them. The FAQPage repeats the
        visible FAQ below word for word; page.test.mjs holds them equal. -->
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "dbboard", "applicationCategory": "DeveloperApplication", "operatingSystem": "Windows 10+, macOS 13+", "url": "https://meta-taro.github.io/dbboard/ja/", "downloadUrl": "https://github.com/meta-taro/dbboard/releases/latest", "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "JPY"}, "codeRepository": "https://github.com/meta-taro/dbboard", "image": "https://meta-taro.github.io/dbboard/screenshots/query-light.png", "inLanguage": "ja"}</script>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "ja", "mainEntity": [{"@type": "Question", "name": "dbboard とは何ですか？", "acceptedAnswer": {"@type": "Answer", "text": "dbboard は、Windows と macOS で動く無料・オープンソースのデスクトップ用データベースクライアントです。PostgreSQL、MySQL/MariaDB、Neon・Supabase・Turso・Cloudflare D1・Aurora DSQL といったサーバーレスのデータベース、文書データベースの Cloud Firestore と MongoDB、Redis 互換のストアを、1 つの窓で読み書きできます。AI エージェントが同じデータベースを読むための MCP サーバ dbboard-mcp も付いています。"}}, {"@type": "Question", "name": "どのデータベースにつながりますか？", "acceptedAnswer": {"@type": "Answer", "text": "Turso/libSQL、Turso Cloud、Cloudflare D1、PostgreSQL、CockroachDB、Neon、Supabase、AWS Aurora DSQL、MySQL/MariaDB、Cloud Firestore、MongoDB、それに Redis・Valkey・Amazon MemoryDB・Amazon ElastiCache・Upstash です。Dolt には MySQL としてつながり、コミットの履歴もたどれます。文書データベースと Redis 互換のストアは読み取り専用です。"}}, {"@type": "Question", "name": "無料ですか？アカウントは要りますか？", "acceptedAnswer": {"@type": "Answer", "text": "無料で、MIT ライセンスです。アカウントもありません。dbboard は手元で動かすだけのもので、裏にサービスはありません。接続の設定は手元のファイルに、パスワードは OS のキーチェーンに入ります。"}}, {"@type": "Question", "name": "AI エージェントからデータベースを使えますか？", "acceptedAnswer": {"@type": "Answer", "text": "使えます。Claude Code などのエージェント向けの MCP サーバ dbboard-mcp を通します。接続ごとに書き込みを許可しない限り読むだけで、許可しても権限の付与・TRUNCATE・DROP は断ります。保存した秘密情報を返すことはありません。"}}, {"@type": "Question", "name": "開くと Windows や macOS が警告を出すのはなぜですか？", "acceptedAnswer": {"@type": "Answer", "text": "コード署名をしていないためで、そう決めています。署名証明書は毎年払い続ける買い物で、この製品はそれをしません。警告は毎回出るのが正常です。落としたファイルを公開しているチェックサムと照らしてから、通してください。"}}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "dbboard", "url": "https://meta-taro.github.io/dbboard/ja/", "inLanguage": "ja", "description": "dbboard は Windows・macOS 用の無料・オープンソースのデスクトップ用データベースクライアントです。MySQL/MariaDB、PostgreSQL、Neon、Supabase、Aurora DSQL、Turso/libSQL、CockroachDB、Cloudflare D1、Cloud Firestore、MongoDB、Redis 互換のストアを 1 つの窓で扱い、AI エージェントが同じデータベースを読める読み取り専用の MCP サーバも同梱します。"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "dbboard", "applicationCategory": "DeveloperApplication", "operatingSystem": "Windows 10+, macOS 13+", "url": "https://meta-taro.github.io/dbboard/ja/", "downloadUrl": "https://github.com/meta-taro/dbboard/releases/latest", "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "JPY"}, "codeRepository": "https://github.com/meta-taro/dbboard", "image": "https://meta-taro.github.io/dbboard/screenshots/query-light.png", "inLanguage": "ja", "description": "dbboard は Windows・macOS 用の無料・オープンソースのデスクトップ用データベースクライアントです。MySQL/MariaDB、PostgreSQL、Neon、Supabase、Aurora DSQL、Turso/libSQL、CockroachDB、Cloudflare D1、Cloud Firestore、MongoDB、Redis 互換のストアを 1 つの窓で扱い、AI エージェントが同じデータベースを読める読み取り専用の MCP サーバも同梱します。"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "ja", "mainEntity": [{"@type": "Question", "name": "dbboard とは何ですか？", "acceptedAnswer": {"@type": "Answer", "text": "dbboard は、Windows と macOS で動く無料・オープンソースのデスクトップ用データベースクライアントです。PostgreSQL、MySQL/MariaDB、Neon・Supabase・Turso・Cloudflare D1・Aurora DSQL といったサーバーレスのデータベース、文書データベースの Cloud Firestore と MongoDB、Redis 互換のストアを、1 つの窓で読み書きできます。AI エージェントが同じデータベースを読むための MCP サーバ dbboard-mcp も付いています。"}}, {"@type": "Question", "name": "どのデータベースにつながりますか？", "acceptedAnswer": {"@type": "Answer", "text": "Turso/libSQL、Turso Cloud、Cloudflare D1、PostgreSQL、CockroachDB、Neon、Supabase、AWS Aurora DSQL、MySQL/MariaDB、Cloud Firestore、MongoDB、TerminusDB、それに Redis・Valkey・Amazon MemoryDB・Amazon ElastiCache・Upstash です。Dolt は接続の種類の一つとして選べ（中身は MySQL と同じつなぎ方です）、コミットの履歴もたどれます。MariaDB の system-versioned テーブルと TerminusDB の履歴もたどれます。文書データベース、TerminusDB、Redis 互換のストアは読み取り専用です。"}}, {"@type": "Question", "name": "無料ですか？アカウントは要りますか？", "acceptedAnswer": {"@type": "Answer", "text": "無料で、MIT ライセンスです。アカウントもありません。dbboard は手元で動かすだけのもので、裏にサービスはありません。接続の設定は手元のファイルに、パスワードは OS のキーチェーンに入ります。"}}, {"@type": "Question", "name": "AI エージェントからデータベースを使えますか？", "acceptedAnswer": {"@type": "Answer", "text": "使えます。Claude Code などのエージェント向けの MCP サーバ dbboard-mcp を通します。接続ごとに書き込みを許可しない限り読むだけで、許可しても権限の付与・TRUNCATE・DROP は断ります。保存した秘密情報を返すことはありません。"}}, {"@type": "Question", "name": "開くと Windows や macOS が警告を出すのはなぜですか？", "acceptedAnswer": {"@type": "Answer", "text": "コード署名をしていないためで、そう決めています。署名証明書は毎年払い続ける買い物で、この製品はそれをしません。警告は毎回出るのが正常です。落としたファイルを公開しているチェックサムと照らしてから、通してください。"}}]}</script>
   <link rel="icon" href="../dbboard-logo-256.png">
   <style>
     :root {
@@ -133,8 +153,8 @@
     .pair-icon { width: 72px; height: 72px; flex: none; border-radius: 14px; }
     .pair-body { min-width: 0; }
     .pair h3 { margin: .1rem 0 .4rem; font-size: 1.05rem; }
-    .pair h3 a { text-decoration: none; }
-    .pair h3 a:hover { text-decoration: underline; }
+    /* Underlined like every other link: in a heading it is otherwise told
+       apart by colour alone (Lighthouse link-in-text-block). */
     .pair p { margin: 0; color: var(--muted); font-size: .92rem; }
     @media (max-width: 34rem) { .pair { flex-direction: column; } }
     .table-scroll { overflow-x: auto; }
@@ -168,11 +188,16 @@
     }
     figcaption { color: var(--muted); font-size: .88rem; margin-top: .5rem; }
     .status { color: var(--muted); padding: 1rem 0; }
+    /* Hidden until a keyboard user reaches it first (WCAG 2.4.1). */
+    .skip { position: absolute; left: .5rem; top: -3rem; padding: .5rem .75rem; background: var(--accent); color: var(--accent-fg); border-radius: 6px; z-index: 10; }
+    .skip:focus { top: .5rem; }
     footer { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); color: var(--muted); font-size: .88rem; }
     footer a { margin-right: 1rem; }
+    .footnote { color: var(--muted); font-size: .82rem; margin: 1rem 0 0; }
   </style>
 </head>
 <body>
+  <a class="skip" href="#main">本文へ飛ぶ</a>
   <div class="wrap">
     <header>
       <!-- The product name stops here. Someone arriving has not heard it yet,
@@ -200,6 +225,8 @@
         MCP サーバも付いています。
       </p>
     </header>
+
+    <main id="main">
 
     <!-- Before the download buttons, not after: these binaries are unsigned,
          and asking someone to click through a SmartScreen warning for an app
@@ -353,7 +380,7 @@
       どのリリースにも、全成果物ぶんの <code>SHA256SUMS.txt</code> が付いています。
       動かす前に、落としたものと突き合わせてください。
     </p>
-    <pre>
+    <pre tabindex="0">
 # Linux / macOS
 sha256sum -c SHA256SUMS.txt
 
@@ -386,7 +413,7 @@ sha256sum -c SHA256SUMS.txt
       <code>dbboard-mcp-macos-universal</code> のどれかを取り、動かさない場所に置いて、
       1 行で登録します。
     </p>
-    <pre>
+    <pre tabindex="0">
 # Windows (PowerShell)
 claude mcp add dbboard --scope user -- "$env:LOCALAPPDATA/dbboard/dbboard-mcp.exe"
 
@@ -450,13 +477,13 @@ claude mcp add dbboard --scope user -- "$HOME/.local/bin/dbboard-mcp"</pre>
       Redis 互換のストアを 1 つの窓で。エージェント向けの読み取り専用 MCP サーバ、
       2 つのデータベースの突き合わせ、名前を付けて残すクエリ、キーでたどるページ送り、
       SSH の踏み台越しの接続、Dolt と Umbrachyx のコミット履歴、Redis 互換のストアの
-      キーブラウザ、キーボードだけで使える窓。
+      キーブラウザ、キーボードだけで使える窓、1 つのログインで読めるデータベースを
+      すべて 1 本の木に（MongoDB と Cloudflare D1 も）。
     </p>
     <h3>いま</h3>
     <p>
-      1 つのログインで読めるデータベースを、すべて 1 本の木に。MySQL と PostgreSQL は
-      すでにそうなっていて、MongoDB と Cloudflare D1 も同じになりました（接続を足すときに
-      データベースを空欄にします）。
+      MariaDB の system-versioned テーブルの履歴を、Dolt と同じ Commits タブで。
+      変更をいつ起きたかで並べ、変わった行と、1 行がこれまでに持った値を見せます。
     </p>
     <h3>次</h3>
     <p>
@@ -482,7 +509,7 @@ claude mcp add dbboard --scope user -- "$HOME/.local/bin/dbboard-mcp"</pre>
     <h3>dbboard とは何ですか？</h3>
     <p>dbboard は、Windows と macOS で動く無料・オープンソースのデスクトップ用データベースクライアントです。PostgreSQL、MySQL/MariaDB、Neon・Supabase・Turso・Cloudflare D1・Aurora DSQL といったサーバーレスのデータベース、文書データベースの Cloud Firestore と MongoDB、Redis 互換のストアを、1 つの窓で読み書きできます。AI エージェントが同じデータベースを読むための MCP サーバ dbboard-mcp も付いています。</p>
     <h3>どのデータベースにつながりますか？</h3>
-    <p>Turso/libSQL、Turso Cloud、Cloudflare D1、PostgreSQL、CockroachDB、Neon、Supabase、AWS Aurora DSQL、MySQL/MariaDB、Cloud Firestore、MongoDB、それに Redis・Valkey・Amazon MemoryDB・Amazon ElastiCache・Upstash です。Dolt には MySQL としてつながり、コミットの履歴もたどれます。文書データベースと Redis 互換のストアは読み取り専用です。</p>
+    <p>Turso/libSQL、Turso Cloud、Cloudflare D1、PostgreSQL、CockroachDB、Neon、Supabase、AWS Aurora DSQL、MySQL/MariaDB、Cloud Firestore、MongoDB、TerminusDB、それに Redis・Valkey・Amazon MemoryDB・Amazon ElastiCache・Upstash です。Dolt は接続の種類の一つとして選べ（中身は MySQL と同じつなぎ方です）、コミットの履歴もたどれます。MariaDB の system-versioned テーブルと TerminusDB の履歴もたどれます。文書データベース、TerminusDB、Redis 互換のストアは読み取り専用です。</p>
     <h3>無料ですか？アカウントは要りますか？</h3>
     <p>無料で、MIT ライセンスです。アカウントもありません。dbboard は手元で動かすだけのもので、裏にサービスはありません。接続の設定は手元のファイルに、パスワードは OS のキーチェーンに入ります。</p>
     <h3>AI エージェントからデータベースを使えますか？</h3>
@@ -491,11 +518,14 @@ claude mcp add dbboard --scope user -- "$HOME/.local/bin/dbboard-mcp"</pre>
     <p>コード署名をしていないためで、そう決めています。署名証明書は毎年払い続ける買い物で、この製品はそれをしません。警告は毎回出るのが正常です。落としたファイルを公開しているチェックサムと照らしてから、通してください。</p>
     </section>
 
+    </main>
+
     <footer>
       <a id="all-releases" href="https://github.com/meta-taro/dbboard/releases">すべてのリリース</a>
       <a href="https://github.com/meta-taro/dbboard">GitHub のソース</a>
       <a href="https://github.com/meta-taro/dbboard#readme">Docs</a>
     </footer>
+    <p id="analytics-note" class="footnote">このページは、訪問の数とどこから来たかを知るために Google アナリティクスを使っていて、ブラウザに Cookie を置きます。入力した文字は送りません。アプリ自体には計測は入っていません。止めるには、このサイトの Cookie を拒否するか、Google の<a href="https://tools.google.com/dlpage/gaoptout">オプトアウト アドオン</a>を入れてください。</p>
   </div>
 
   <!-- A module so the pure helpers can be unit-tested; still

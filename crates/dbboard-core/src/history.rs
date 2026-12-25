@@ -156,6 +156,16 @@ pub trait HistoryReader: Send + Sync {
     /// Who last changed each row of `table`. Only tables with a primary key
     /// can answer; others return a schema error.
     async fn blame(&self, table: &TableInfo) -> DbResult<Vec<BlameEntry>>;
+
+    /// The columns that name a row of `table` in this history, when they
+    /// are not the primary key the catalog declares. `None`, the default,
+    /// means the declared key. A store whose every row carries an id the
+    /// catalog does not call a key (XTDB's `_id`) answers it here, so that
+    /// a row's history can be asked for without the key also turning on
+    /// in-place editing.
+    async fn row_key(&self, _table: &TableInfo) -> DbResult<Option<Vec<String>>> {
+        Ok(None)
+    }
 }
 
 #[cfg(test)]

@@ -5036,7 +5036,7 @@ these reached the UI in two inconsistent shapes:
   dbboard.<id>.url`). The message was also a plain `ui.colored_label`, so
   it could be neither selected nor copied.
 
-The maintainer asked for one rule across every app-side error: (1) show it
+The requirement is one rule across every app-side error: (1) show it
 in the active locale, (2) show the original English *alongside* the
 translation, and (3) make both **copyable** — selectable text plus a copy
 button — so a non-technical user can paste the English into a web search
@@ -5213,7 +5213,7 @@ sibling has its own deploy channel), so no cross-repo brief is needed.
 
 The app shipped a single visual theme (egui's default dark). Light/dark
 switching is a baseline expectation, and an **Auto** mode that follows the
-OS setting is the modern default. The maintainer asked for all three, with
+OS setting is the modern default. All three are offered, with
 the choice remembered across restarts.
 
 Two facts shaped the design:
@@ -6175,7 +6175,7 @@ constant to a persisted setting as a follow-up. The threshold is a judgement
 call — "how many rows is 'a lot'?" — that depends on the connection and the
 operator's patience, so a single baked-in number is wrong for someone whose
 routine dump is 800k rows (nagged every time) or 50k (never warned when they'd
-want to be). The maintainer asked for it to be user-changeable from the app.
+want to be). So it has to be user-changeable from the app.
 
 ### Decision
 
@@ -6719,7 +6719,7 @@ spacing slot read `TBD`, with only the brand accent (`#4F46E5`, from the logo)
 pinned. The app looked generic — not because egui is limiting, but because we
 had never applied a design.
 
-The maintainer asked to raise the visual quality after an initial
+The visual quality was raised after an initial
 performance-first framing. An HTML before/after mock was approved as the
 direction; this ADR records the Rust side of it.
 
@@ -6831,7 +6831,7 @@ reuse existing keys or locale-neutral proper nouns / multiplier symbols):
    round `500_000` reads `500 ×1K`); `compose_rows` recombines with a saturating
    multiply so an extreme mantissa cannot wrap the threshold to a small number
    and silently disable the huge-DB warning. **The metric stays a row count**
-   throughout — the maintainer asked for byte units, but `DumpPlan` carries no
+   throughout — byte units were wanted, but `DumpPlan` carries no
    byte estimate, so units here are multipliers on rows, not bytes.
 
 Supporting move: `ConnectionKind::adapter_label()` moves to the config layer
@@ -14346,8 +14346,8 @@ privileges on. Without a default database, `DATABASE()` is NULL, the comparison
 is never true, and the list comes back **empty, with no error**. The required
 field was what hid this.
 
-The maintainer asked for a tree across every engine that can see more than
-one database, and turned down a MySQL-only version.
+The tree covers every engine that can see more than
+one database; a MySQL-only version was turned down.
 
 **Decision.** Step one, MySQL, and the tree every later step reuses:
 
@@ -15897,3 +15897,476 @@ is open keeps working until the adapter is rebuilt, because the id was
 resolved once.
 
 **Relates to.** ADR-0162, ADR-0187, `docs/every-database.md`.
+
+## ADR-0189 — MariaDB system-versioned tables fill the history views (2026-12-23)
+
+**Status.** Accepted.
+
+**Context.** ADR-0165 shaped the history views (a commit log, one row's
+past values, a diff between two commits, who last changed each row) so that
+sources other than Dolt could fill them, and named MariaDB system-versioned
+tables as the next. Those tables keep every past version of a row with the
+times it became and stopped being current, reached through `FOR
+SYSTEM_TIME`. There are no commits, no authors and no messages, and MariaDB
+stamps each statement rather than each transaction.
+
+**Decision.**
+
+- A MySQL-wire connection that is not Dolt gets a history reader when the
+  login can see at least one table whose `information_schema.TABLES.TABLE_TYPE`
+  is `SYSTEM VERSIONED`. Asked once at connect, like Dolt's detection; a
+  failure means no history.
+- A **commit is an instant**: a time at which a row of any versioned table in
+  the connection's database began, or stopped, being current. Its hash and
+  its date are both that instant as the server prints it, and its message is
+  the names of the tables that changed then. The author and e-mail are
+  empty. The screen shows such a hash whole and leaves out what is empty.
+- A **diff** between two instants reads only the versions current at exactly
+  one of them, and pairs them by primary key into added, modified and
+  removed rows. A table without a primary key cannot pair, so a change shows
+  as a removal and an addition.
+- **Row history** is the row's versions newest first; **blame** is when each
+  current row became current, and needs a primary key as it does for Dolt.
+- Period columns are read from `information_schema.PERIODS` (MariaDB 11.4+);
+  on an older server, or for a table with implicit periods, they are
+  `row_start` and `row_end`. They are left out of the columns shown.
+- An instant passed back from the screen is checked against the shape the
+  server prints before it reaches SQL, so a Dolt hash or a typo is an error,
+  not an empty diff. Every read runs in the adapter's read-only transaction.
+
+**Consequences.** MariaDB history appears in the same Commits tab with no
+new screen. The commit log reads every version of up to 64 versioned tables,
+which on a table with a long history is a full read of it; the read-only
+transaction's statement timeout bounds it. Transaction-precise tables
+(`BIGINT UNSIGNED` periods) are not read as times and are not supported yet.
+Two statements of one transaction appear as two changes, because that is
+how MariaDB records them.
+
+## ADR-0190 — A named profile keeps its secrets in its own keychain item (2026-12-23)
+
+**Status.** Accepted. Amends ADR-0179.
+
+**Context.** ADR-0097 made `DBBOARD_CONFIG_DIR` move every file dbboard owns,
+so a second profile (the demo profile of ADR-0098, a throwaway for a bug
+report) can never hold one file of the real one. Secrets were left where
+they were, on the grounds that they are keyed by connection id. ADR-0179
+then put every secret on macOS into one keychain item, `dbboard.all-secrets`,
+and that reasoning stopped holding: every profile read and rewrote the same
+item, and a secret missing from it was looked up again under its own name,
+the way versions before ADR-0179 stored it. A demo profile saving one
+connection rewrote the item holding every real password, and its first
+launch asked the keychain for the real profile's secrets.
+
+**Decision.** On macOS, when `DBBOARD_CONFIG_DIR` is set to a non-blank
+value, secrets go in `dbboard.all-secrets.profile-<hash>`, where the hash is
+64-bit FNV-1a of the directory as given (stable across releases and
+platforms, and the same for the app and `dbboard-mcp`). Such a profile never
+falls back to per-secret items, and never deletes one: those belong to the
+default profile, the only one that can have secrets from before ADR-0179.
+Both map items are refused as single secrets. The default profile is
+unchanged.
+
+**Consequences.** A demo profile can hold connections with secrets without
+asking the keychain about real ones. Moving a profile to another directory
+moves it to another item, and its secrets have to be entered again; the hash
+is pinned by a test so a release cannot orphan them. Windows and Linux are
+unaffected: they keep one entry per secret, keyed by connection id.
+
+## ADR-0191 — Dolt as a flavored kind over `dbboard-mysql` (2026-12-23)
+
+**Status.** Accepted. Follows ADR-0018 and ADR-0165.
+
+**Context.** Dolt speaks the MySQL wire protocol, so since ADR-0165 it has
+been added as a `mysql` connection and recognised by asking `dolt_version()`.
+That works, but the connection list cannot say which entry is the versioned
+one, and someone adding a Dolt server has to know it is "really MySQL"
+before the form makes sense. Neon had the same shape over Postgres and
+ADR-0018 settled it with a kind of its own.
+
+**Decision.** `dolt` is a connection kind, byte-identical to `mysql`:
+`kind = "dolt"` and one `keyring_url_ref` to a `mysql://…` URL, an optional
+SSH bastion, databases listed and scoped as for MySQL, MySQL's SQL dialect,
+default port 3306. It is labelled *Dolt*. The MySQL adapter opened through
+`connect_dolt` reports `"dolt"` from `id()`, which is added to the HTTP
+contract's adapter ids and maps to `SqlDialect::MySql`. The agent-facing kind
+label is `dolt` too. History is still detected by asking the server, never
+assumed from the kind, so a `dolt` connection is expected to have the Commits
+tab and a Dolt server saved as `mysql` keeps it. There is no
+`DBBOARD_DOLT_URL` resolver variable: `DBBOARD_MYSQL_URL` already reaches a
+Dolt server, and that name is used by the live Dolt test. Changing a
+connection between `mysql` and `dolt` is a delete and re-add, as every kind
+change is (ADR-0016).
+
+**Consequences.** Adding a kind is additive for the contract: a client that
+only cares about dialect may treat `dolt` as `mysql`. A `connections.toml`
+holding `kind = "dolt"` cannot be read by an older build, which refuses an
+unknown kind; existing `mysql` entries are untouched and need no migration.
+The write side of Dolt (commit, branch checkout, merge) is still to come,
+each behind its own permission design (ADR-0087).
+
+## ADR-0192 — XTDB needs its own flavor of the Postgres adapter (2026-12-23)
+
+**Status.** Accepted. A finding, recorded before anything is built.
+
+**Context.** The roadmap lists XTDB as a versioned database reached over
+the PostgreSQL wire, and asks first whether the shared pg-wire adapter is
+enough. It was checked against XTDB 2.2.1 (in-memory node, pgwire server)
+through `dbboard-postgres` unchanged, one adapter call at a time.
+
+**Finding.**
+
+| Call | Result |
+|---|---|
+| connect, ping | Works |
+| `list_tables` | Works; XTDB's own `xt` schema is listed beside `public` |
+| `describe_table` | Works; the system columns `_system_from`, `_valid_from` and so on are listed as columns |
+| `query` (a plain `SELECT`), `execute` (`INSERT`, `UPDATE`) | Works |
+| `query_read_only` (the agent's path and every history read) | Fails: XTDB does not parse `SET LOCAL`. `BEGIN READ ONLY` and a plain `SET statement_timeout` are accepted |
+| `foreign_keys`, `list_indexes` | Fails: XTDB does not parse `unnest` in the catalog query. XTDB has no foreign keys or secondary indexes to list |
+| `table_ddl` | Fails: no `pg_get_constraintdef` |
+| `list_databases` | Fails: no `has_database_privilege` |
+| A bitemporal query (`FOR ALL VALID_TIME`) | Runs on the server, but is refused by the read-only statement check, whose parser does not know the clause |
+
+**Decision.** XTDB gets its own flavor of the Postgres adapter, the way
+Neon and Aurora DSQL are flavors (ADR-0018, ADR-0021), detected by asking
+the server rather than by name. That flavor opens its read-only transaction
+without `SET LOCAL`; reports no foreign keys, indexes or DDL instead of
+failing on them; lists one database; keeps the system columns out of the
+column list; and reads history through `FOR VALID_TIME` / `FOR SYSTEM_TIME`
+in a `HistoryReader`, as MariaDB's system-versioned tables do (ADR-0189). The
+read-only check accepts those clauses for this flavor only.
+
+**Consequences.** Nothing ships from this ADR; it sets the work for the
+next roadmap row. Until then an XTDB server added as Postgres can be browsed
+and queried by hand, but an agent cannot read it and its structure view
+shows errors for keys and indexes.
+
+## ADR-0193 — XTDB, detected, as a flavor of the Postgres adapter (2026-12-23)
+
+**Status.** Accepted. Implements ADR-0192.
+
+**Context.** ADR-0192 measured what XTDB 2.2.1 refuses through the
+unchanged Postgres adapter. Building the flavor measured a little more on
+the same version: `SET TRANSACTION READ ONLY` is accepted after `BEGIN` and
+enforced (`DML is not allowed in a READ ONLY transaction`); a plain
+`SET statement_timeout` is accepted, not enforced, and survives `ROLLBACK`;
+there is no `DECLARE CURSOR`; `information_schema` reports no primary key,
+although `_id` is one on every table; every write reports 0 affected rows;
+and a quoted value written to a numeric column is stored as text, changing
+the column's type.
+
+**Decision.**
+
+- *Detection, not a kind.* The adapter asks `SELECT version()` when a
+  `postgres` connection opens, and XTDB is the server whose answer names it
+  (`PostgreSQL 16 (XTDB …)`); any failure means "not XTDB", as for Dolt
+  (ADR-0165). Asking for a relation only XTDB has would have worked too, but
+  would leave an error in every ordinary Postgres server's log at every
+  connect. Connections declared Neon, Supabase or Aurora DSQL
+  are not asked. Following ADR-0191, where detection alone kept the base
+  id, an XTDB server keeps `id() = "postgres"`: no new adapter id, no
+  contract change, and no XTDB entry in the add-connection form in this
+  change. A kind of its own can follow the way Dolt's did.
+- *Read-only transaction.* `SET TRANSACTION READ ONLY` alone. The timeout
+  is not sent: it would cancel nothing and stay on the pooled connection.
+  The row cap streams the portal, as on Aurora DSQL.
+- *Capabilities.* No foreign keys, indexes or table DDL, so the structure
+  view, the relationship sweep and the dump skip them; asked anyway, keys
+  and indexes are empty and DDL is a capability error. The database list
+  is `current_database()`. `describe_table` leaves out `_system_from`,
+  `_system_to`, `_valid_from` and `_valid_to` and numbers the rest as
+  `SELECT *` returns them.
+- *Primary key.* Reported as the server reports it, which is none. Saying
+  `_id` would turn on in-place editing, and with the two write behaviours
+  above an edit would store `'11'` as text in a number column and then
+  report that no row matched. The cost is that the Commits tab's per-row
+  history and *Last changed by*, which the panel offers only for a table
+  with a declared key, are not reachable on screen yet; the reader answers
+  both.
+- *History.* A `HistoryReader` over system time, shaped like ADR-0189's: a
+  commit is an instant (one XTDB transaction), the log is the instants at
+  which a row of a table in `public` began or stopped being current
+  (`FOR ALL SYSTEM_TIME`), a diff between two instants is the versions
+  current at exactly one of them, paired by `_id`, a row's history is one
+  `_id`'s versions, and blame is the `_system_from` of each current row.
+  Valid time is left at XTDB's default, the present.
+- *The read-only check.* Two paths, so that nothing typed by an agent goes
+  unchecked. The history reader runs only SQL it built from catalog names
+  and an instant it validated as a timestamp, inside the engine-enforced
+  read-only transaction, without the statement check. An agent's query on
+  XTDB goes through `classify_read_only_temporal`: temporal clauses whose
+  operands are literals (a string, `TIMESTAMP '…'`, `DATE '…'`,
+  `CURRENT_TIMESTAMP`, `CURRENT_DATE`, `NULL`) are cut out of a copy by
+  byte range, and the rest is checked as usual. A cut clause cannot hold a
+  statement or a subquery; a clause with any other operand stays in the
+  text and is refused by the parser. Other Postgres servers keep the plain
+  check.
+
+**Consequences.** An XTDB node added as Postgres can be browsed, queried by
+an agent, and its Commits tab shows the log and diffs. The structure view
+shows no errors. Editing stays off. The per-row history on screen needs
+either a declared-key answer that does not also enable editing, or a panel
+that can be told the key; that is the next step, together with seeing the
+tab on screen.
+
+## ADR-0194 — A history names its own row key (2026-12-23)
+
+**Context.** The Commits tab offers a row's history and *Last changed by*
+only for a table with a declared primary key, and reads that key from the
+structure view. XTDB names every row by `_id` but its catalog declares no
+key, and ADR-0193 keeps it that way on purpose: a declared key turns on
+in-place editing, which XTDB cannot do safely. So the reader could answer
+both questions and the panel never asked them.
+
+**Decision.** `HistoryReader` gains `row_key(table)`, which answers the
+columns that name a row in that history when they are not the declared
+key, and `None` — the default — when they are. XTDB answers `["_id"]`
+without a round trip. The service and the app expose it as
+`history_row_key`; the panel asks it next to the structure view and takes
+its answer over the declared key. Editing still follows the declared key
+alone, so it stays off for XTDB.
+
+**Consequences.** On XTDB the Commits tab's per-row history and *Last
+changed by* open, keyed by `_id`. MariaDB answers too: it adds the
+period's end column to a versioned table's primary key, so the catalog
+declares `(id, row_end)` while blame and the diff name a row by `id`, and
+on screen *Last changed by* drew a key column that was never returned,
+shifting every column after it. Dolt and Umbrachyx answer `None`. A history over a store with some
+other row id can name it the same way without touching editing.
+
+
+## ADR-0195 — The download page is measured with Google Analytics (2026-12-24)
+
+**Context.** The download page is how people find dbboard, and nobody could
+say how many arrive or from where. Search Console needs proof that the site
+is ours, and it reads a sitemap to learn the pages, since a project site on
+GitHub Pages cannot place a `robots.txt` at the domain root that crawlers
+would use. The page's CSP (ADR-0047) allowed scripts from its own origin
+only, refused inline script, and let it talk to the GitHub API alone.
+
+**Decision.**
+
+- Google Analytics 4, one measurement id for every page. The gtag bootstrap
+  Google hands out is inline; here it is `site/analytics.js`, same-origin,
+  so inline script stays refused.
+- The CSP is widened by exactly what gtag needs: `script-src` names
+  `www.googletagmanager.com`; `connect-src` and `img-src` name the Google
+  Analytics collection hosts. The analytics tags come after the CSP meta,
+  because a meta policy only governs what is parsed after it.
+- Both pages carry the Search Console verification meta, and the sitemap
+  lists both language versions.
+- Both pages say, at the bottom, that they use Google Analytics and cookies,
+  that nothing typed is sent and the app carries no analytics, and how to
+  stop it (block the site's cookies or Google's opt-out add-on). The README
+  says the same.
+- `site/page.test.mjs` holds the id, the CSP, the order, the token, the
+  notice and the sitemap in place on both pages.
+
+**Alternatives.** A cookie-less, self-hosted counter would avoid a third
+party, but gives no search queries; Search Console's numbers need Google
+either way. A consent banner was not added: the page asks nothing of the
+visitor, and the notice with an opt-out is what this page can offer without
+a script that runs before the visitor has seen anything.
+
+**Consequences.** Visitors' browsers now contact Google. The page loads one
+more script, asynchronously, so the download buttons do not wait for it.
+The app is unchanged: it has no analytics and gains none.
+
+## ADR-0196 — One line names the product on every surface (2026-12-24)
+
+**Context.** The title said "Download dbboard", the card an English
+sentence on both pages, llms.txt a third wording and the README a fourth. A
+search engine and an AI agent each read a different one of these, so the
+product answered one question five slightly different ways. The pages also
+left the robots rules to a robots.txt that a project site on github.io
+cannot place where crawlers read it, and the sitemap listed one page with
+no language pairing.
+
+**Decision.** One line, in each language — "free, open-source desktop
+database client for Windows and macOS" and its Japanese counterpart — is in
+the title, the description, the Open Graph and Twitter cards, the JSON-LD
+(`WebSite` and `SoftwareApplication`), llms.txt, the README's lead and the
+desktop package description. The Japanese page has its own card text and
+image alt. Each page says `index,follow,max-image-preview:large` for itself,
+links the sitemap and llms.txt from its head, and the sitemap repeats the
+pages' hreflang pairs. `site/page.test.mjs` fails when any of these drifts.
+`docs/seo/queries.md` lists the questions the pages are written to answer;
+`docs/lighthouse/` keeps each Lighthouse run for the next one to compare.
+
+**Not done.** The MCP Registry description (`server.json`) describes the
+MCP server, not the app, and stays as it is.
+
+**Cards.** Each language has its own preview card (`site/og-en.png`,
+`site/og-ja.png`, 1200×630): the app on screen with the one line beside it,
+the Japanese card showing the app in Japanese. Both screenshots come from
+demo profiles with made-up data.
+
+**Accessibility in CI.** `site/a11y.spec.mjs` runs axe (`@axe-core/playwright`,
+Deque's maintained binding, MPL-2.0) on both pages at desktop width and at
+320 px through Playwright, the same version the desktop frontend already
+uses. A critical or serious WCAG 2.2 AA violation fails the `site` job.
+Both packages are dev-only and never reach the published page's runtime;
+analytics and the GitHub API are stubbed out during the check.
+
+## ADR-0197 — TerminusDB as a read-only adapter over its document API (2026-12-25)
+
+**Context.** TerminusDB is a document graph database with git-like
+commits: every write is a commit with an author and a message, and any
+commit can be read back. It speaks no wire protocol dbboard already has,
+only its own HTTP API with basic auth, so it needs an adapter of its own
+(the roadmap's "New adapter"). Checked against TerminusDB 12.0.9.
+
+**Decision.**
+
+1. **Route.** A new crate, `dbboard-terminusdb`, over `reqwest`, shaped
+   like `dbboard-firestore`, the other REST adapter. It depends on
+   `dbboard-core` only, and adds no third-party crate (`time`, already in
+   the workspace, formats commit times).
+2. **Read-only by construction.** One `endpoint` module builds every URL,
+   and it can build only `GET` reads plus two `POST`s that do not write: the
+   document query, which always carries `X-HTTP-Method-Override: GET` (a
+   bare `POST` to `/api/document` inserts), and `/api/diff`, which computes a
+   patch and stores nothing. Unit tests prove no `PUT`, `DELETE`, bare
+   document `POST` or write API (`woql`, `branch`, `reset`, …) is
+   constructible. Names are pushed as path segments, so a `/` or `..` in a
+   database or document name is encoded rather than followed. As defence in
+   depth, a document query body may carry only `type`, `query`, `skip` and
+   `count`, so even with the override stripped it is not a valid document
+   to insert. Basic auth sends the password itself, so plain `http` is
+   accepted only for a loopback host, and credentials in the base URL are
+   refused rather than used.
+3. **Mapping.** A document class is a table (`schema: None`); subdocument,
+   abstract and enum classes are not, because they hold no documents of
+   their own. A document is a row; the columns are `@id`, the key fields,
+   then the remaining properties (inherited ones included) by name, typed as
+   the schema spells them (`xsd:integer`, `Optional<Address>`). Nested
+   values and booleans are `Value::Json`, as in Firestore. No column is
+   declared a primary key: this adapter cannot write, and a declared key is
+   what turns editing on (ADR-0193, ADR-0194). History names `@id` through
+   `HistoryReader::row_key` instead.
+4. **Query form.** The adapter's own native read, with no invented
+   language: a document query in JSON, `{"type": "Product", "query":
+   {"sku": "RG-1"}, "skip": 0, "count": 10}`. Because the app's "first rows"
+   action hands every kind without a form of its own
+   `SELECT * FROM "Class" LIMIT n;` (`browseQuery` in
+   `apps/desktop/src/lib/sql/build.ts`), that exact statement is also
+   accepted, as a class read; any other SQL is refused with the JSON form to
+   use. When the adapter is wired in, the app can send the JSON form for this
+   kind instead, and the fallback stays harmless.
+5. **Configuration.** A base URL, an organisation (default `admin`), an
+   optional database, a user and a password. Without a database the
+   connection is server-wide, like an account-wide D1 connection:
+   `list_databases` lists the organisation's databases from `/api/db` and
+   `list_tables` is empty.
+6. **History.** The commit log is `/api/log` (hash = identifier, author,
+   message, and the unix-seconds timestamp as RFC 3339 UTC; TerminusDB keeps
+   no email). A diff is `/api/diff` between two commit identifiers, kept to
+   documents of the class: an insert or delete carries its document; a
+   change carries only a patch, so the document is read at both commits and
+   compared like every other history source, except that subdocument `@id`s
+   are ignored — replacing a document re-keys random-keyed subdocuments even
+   when their content is the same. A row's history is `/api/history?id=`
+   with the document read at each commit; a commit that deleted it holds no
+   version and is left out. Blame is the newest commit in each current
+   document's history. Commit identifiers are checked to be alphanumeric
+   before they reach a URL.
+7. **Bounds.** Some of these cost one request per document, so each is
+   capped: a diff reads back at most 100 changed documents and refuses a
+   larger one rather than issuing hundreds of requests; a row history reads
+   at most 100 versions; blame answers for the first 100 documents of a
+   class by `@id`; a query is capped at `MAX_RESULT_ROWS` like every adapter.
+
+**Alternatives.**
+
+- **WOQL.** TerminusDB's own query language, and the most expressive way
+  to read it. Rejected for the query editor because the same request that
+  reads can insert, update and delete documents; accepting it would mean a
+  classifier over WOQL's JSON-LD, the kind of parser ADR-0091 avoided for
+  Firestore. A WOQL object is recognised by its `@type` keys and refused by
+  name.
+- **The GraphQL endpoint.** Read-only queries are possible, but mutations
+  travel the same endpoint, so it has the same problem as WOQL, and its
+  types are generated per schema, which says less than the schema graph
+  read here directly.
+
+**Consequences.** TerminusDB databases can be listed, browsed, queried and
+their commit history read through the ordinary adapter and history
+traits, with a live test (`tests/terminusdb_live.rs`, skipped unless
+`DBBOARD_TERMINUSDB_URL` is set) that creates a throwaway database, writes
+four commits and checks every path against a real server. A diff over more
+than 100 changed documents of one class is refused, and blame on a large
+class covers its first 100 documents only.
+
+**Not yet done.** The adapter is not in the connection list: no
+`kind = "terminusdb"` in `dbboard-config`, no factory arm in
+`dbboard-connect`, no MCP or UI wiring, and no JSON browse form for this
+kind in the app. Branches other than `main`, and diffs between branches,
+are not read.
+
+
+## ADR-0198 — No provenance in comments or commit messages (2026-12-25)
+
+### Context
+
+A sibling public repository published, for about six weeks, source comments
+that named the person a change was made for and the internal roles that
+passed it on. The comments were meant to record a reason and recorded a
+person instead. A scan for such words existed there, but no repository had
+its word list configured, so the scan printed that it was skipping and
+reported green.
+
+A commit message is the more durable of the two places: it is public the
+moment it is pushed and stays in history after any later fix.
+
+### Decision
+
+`scripts/write-guard.mjs` refuses provenance at each place text enters the
+repository:
+
+- **Claude Code `PreToolUse`** on Edit, Write, MultiEdit and NotebookEdit
+  (`.claude/settings.json`). Exit 2 refuses the write. Only tracked,
+  non-ignored paths inside the repository are checked.
+- **pre-commit**: added lines of the staged diff.
+- **commit-msg**: the message. It must have a body saying why the change is
+  needed; trailers alone are not a body; merges are exempt. Every run of
+  consecutive comment lines the commit adds needs one line under a
+  `Comment intent:` heading (`- path:line: why it is needed`). When the
+  counts differ, the commit stops.
+- **CI** (`pii-scan.yml`): tracked files at HEAD, plus the message, added
+  lines and comment intent of each commit the push or pull request
+  introduces. This also covers commits created on GitHub, which never run a
+  local hook. Body and intent apply only to commits whose tree already holds
+  the guard, so older history is left as written.
+
+Refused everywhere: the words in the word list, and attribution phrases (the
+Japanese forms "instruction / request / wish / remark *of* someone", and an
+English maintainer or owner "asked / wanted / requested"). In code comments
+a parenthesis holding nothing but a date is also refused; the date belongs
+in the commit.
+
+The word list holds names, so it is not in the repository:
+`$DBBOARD_DENY_WORDS`, else `~/.claude/deny-words.txt`, and the
+`OSS_DENY_WORDS` secret in CI. It has one extended regex per line. On a clone
+whose `origin` is this repository, an empty or missing list fails the
+check. The pre-push hook checks for it too. A fork's clone is only told
+that the list is missing.
+
+Exempt, with the reason next to the pattern in the script: the guard and its
+test, which hold the patterns as definitions; and Lighthouse reports, whose
+base64 screenshots contain short list words by chance.
+
+### Consequences
+
+- A comment is written only for what the code cannot say: a constraint, a
+  trap, something left out on purpose, or an outside specification. Who asked
+  for it goes nowhere. When it changed goes in the commit, and the options
+  that were weighed go here.
+- Every commit carries a body, and a commit that adds comments also lists
+  them. This makes each commit slower to write; that is the intended
+  trade.
+- Whole-line comments are counted; trailing comments are not, because `//`
+  inside a string literal cannot be told apart from one.
+- Existing text was reworded where it attributed a change to someone (three
+  code comments, one test name, six sentences in this log and one in
+  `docs/internal-testing.md`). History is not rewritten. Four old commit
+  messages still contain an internal role name.

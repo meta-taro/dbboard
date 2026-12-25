@@ -21,6 +21,7 @@ use dbboard_mongodb::MongoAdapter;
 use dbboard_mysql::{MySqlAdapter, MySqlConfig};
 use dbboard_postgres::{AuroraDsqlIamParams, PostgresAdapter, PostgresConfig};
 use dbboard_redis::RedisAdapter;
+use dbboard_terminusdb::TerminusAdapter;
 use dbboard_tunnel::SshTunnel;
 use dbboard_turso::TursoAdapter;
 
@@ -125,6 +126,14 @@ pub async fn connect_adapter(config: BackendConfig) -> DbResult<Arc<dyn Database
             adapter.ping().await?;
             Ok(wrap(adapter, tunnel))
         }
+        BackendConfig::Dolt { url, ssh } => {
+            // Same wire protocol and adapter as MySQL; only the flavor label
+            // exposed by `id()` differs (ADR-0191).
+            let (url, tunnel) = open_tunnel(url, ssh, DEFAULT_MYSQL_PORT).await?;
+            let adapter = MySqlAdapter::connect_dolt(MySqlConfig { url }).await?;
+            adapter.ping().await?;
+            Ok(wrap(adapter, tunnel))
+        }
         BackendConfig::Neon { url, ssh } => {
             // Same wire protocol as Postgres; the only difference is the
             // flavor label exposed by `id()` (ADR-0018).
@@ -189,6 +198,13 @@ pub async fn connect_adapter(config: BackendConfig) -> DbResult<Arc<dyn Database
             // for an access token. `ping` is what proves the credentials
             // actually work, so a bad key fails at startup rather than on
             // the first query.
+            adapter.ping().await?;
+            Ok(Arc::new(adapter))
+        }
+        BackendConfig::TerminusDb(cfg) => {
+            // `connect` builds the HTTP client only; `ping` proves the login
+            // and, when one is named, that the database exists.
+            let adapter = TerminusAdapter::connect(cfg)?;
             adapter.ping().await?;
             Ok(Arc::new(adapter))
         }

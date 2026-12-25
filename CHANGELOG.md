@@ -9,6 +9,91 @@ public API is the HTTP contract in
 
 ## [Unreleased]
 
+## [0.34.0] — 2026-12-24 — History of MariaDB system-versioned tables
+
+### Added
+
+- **TerminusDB connections, read-only, with their commit history**
+  (ADR-0197). Pick *TerminusDB* in the add-connection form and give the
+  server URL, the team (`admin` when blank), a database or none to list
+  the team's databases, the user and the password, which is kept in the OS
+  keychain. A document class is a table and a document a row; a query is
+  TerminusDB's own document query as JSON, and "Select top 100" writes one
+  for you. WOQL is refused, because it can write, and the adapter has no
+  code that could send a write at all. The *Commits* tab shows the log, the
+  documents a commit added, changed or removed, every version of one
+  document and who last changed it. Plain `http` is accepted only for this
+  machine. The HTTP contract gains the adapter id `"terminusdb"`, and
+  agents see the kind `terminusdb`.
+- **A MariaDB connection with system-versioned tables gets the Commits
+  tab** (ADR-0189). The adapter asks once at connect time whether the login
+  can see a table created `WITH SYSTEM VERSIONING`, and when it can, reads
+  that history through the same read-only views Dolt fills. MariaDB keeps
+  versions, not commits, so each change is an instant: the log lists the
+  times at which a row of a versioned table began or stopped being current,
+  each with the tables that changed then, and a diff between two instants
+  pairs the rows by primary key. A row's history and *Last changed by* work
+  as they do for Dolt. A plain table on the same server shows the
+  "keeps only its latest value" note. Explicit period columns are found
+  through `information_schema.PERIODS` on MariaDB 11.4 and later; older
+  servers are read with the implicit `row_start` / `row_end` names.
+  Versioned tables are listed in the sidebar with the rest; MariaDB
+  reports their type as `SYSTEM VERSIONED`, and the listing used to keep
+  only `BASE TABLE`, so they could not be opened. A row is named by its
+  primary key without the period's end column, which MariaDB adds to the
+  key (ADR-0194).
+- **XTDB is recognised over its PostgreSQL wire** (ADR-0193). Add an
+  XTDB node as a PostgreSQL connection; the adapter asks the server at
+  connect whether it is XTDB and, when it is, reads it the way XTDB
+  allows. An agent can query it, including with `FOR SYSTEM_TIME` and
+  `FOR VALID_TIME` clauses whose operands are literals; the structure view
+  no longer shows errors for keys, indexes and DDL, which XTDB does not
+  have; the database list is the one database a node serves; and the
+  `_system_from`, `_system_to`, `_valid_from` and `_valid_to` columns are
+  left out of the column list. Its system time fills the Commits tab: each
+  instant at which a row of a table in `public` changed is one entry, and a
+  diff between two instants pairs the rows by `_id`, and a row's history
+  and *Last changed by* name the row by `_id` (ADR-0194). Editing cells in place
+  stays off for XTDB, because it reports no affected rows and stores a
+  quoted number as text. The connection keeps the id `postgres`, and there
+  is no XTDB entry in the add-connection form.
+- **Dolt has its own entry in the connection list** (ADR-0191). Pick
+  *Dolt* in the add-connection form and fill in the server as for MySQL:
+  same fields, port 3306, an optional SSH bastion, every database listed
+  when *Database* is left blank. It is still the MySQL adapter underneath,
+  so the SQL and the Commits tab are what a Dolt server added as MySQL
+  already had, and such a connection keeps working unchanged. The HTTP
+  contract gains the adapter id `"dolt"`, and agents see the kind `dolt`.
+- **An agent can choose an option in a select box** with the `screen`
+  tool's `type` action, by the option's name (`type` into "Kind" with
+  `MySQL`). A select box opens a menu the operating system draws, which the
+  agent's cursor cannot reach, so until now an agent could not fill in the
+  add-connection form past its first two fields.
+- An instant is shown whole in the Commits tab instead of being cut to
+  seven characters, and an author or date the database does not record is
+  left out of the line under each change.
+
+### Fixed
+
+- **The Commits and Review tabs follow an edit or a reconnect.** Whether a
+  connection keeps history was asked once per connection id, so a
+  connection that could not connect, then was repaired from its edit form
+  or reconnected, showed no Commits tab until the app was restarted.
+- **A connection whose stored secret is gone can be repaired from its edit
+  form.** Saving with the password left blank keeps the stored one, and
+  when nothing was stored the save failed with *no secret stored for
+  reference*, so the one form that could fix the connection refused to.
+  Now a missing secret means there is no password to keep, and the
+  connection is saved as the form describes it.
+- **A second profile no longer touches the first one's keychain item on
+  macOS** (ADR-0190). Since v0.27.0 every secret lives in one keychain item,
+  and a profile chosen with `DBBOARD_CONFIG_DIR` used that same item: saving
+  a demo connection rewrote the item holding every real password, and
+  looking up a secret the demo did not have fell back to the real
+  profile's per-secret items, each with a keychain prompt. A named profile
+  now keeps its secrets in an item of its own, derived from its directory,
+  and does not look at, change or remove the default profile's.
+
 ## [0.33.0] — 2026-12-22 — Every database a login can read, on MongoDB and D1 too
 
 ### Added

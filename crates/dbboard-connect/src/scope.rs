@@ -43,11 +43,20 @@ pub fn scoped_to_database(config: BackendConfig, database: &str) -> DbResult<Bac
             url: with_database(&url, database)?,
             ssh,
         },
+        BackendConfig::Dolt { url, ssh } => BackendConfig::Dolt {
+            url: with_database(&url, database)?,
+            ssh,
+        },
         // `MongoDB` names its database in a field of its own, which wins over
         // the URI's path, so the URI (and the password in it) is left alone.
         BackendConfig::MongoDb(mut mongo) => {
             mongo.database = Some(database.to_owned());
             BackendConfig::MongoDb(mongo)
+        }
+        // A TerminusDB database is a path segment, set on its own field.
+        BackendConfig::TerminusDb(mut terminus) => {
+            terminus.database = Some(database.to_owned());
+            BackendConfig::TerminusDb(terminus)
         }
         // The tree lists D1 databases by name; the adapter looks the id up.
         BackendConfig::D1(mut d1) => {
@@ -77,6 +86,9 @@ pub fn configured_database(config: &BackendConfig) -> Option<String> {
             .filter(|db| !db.trim().is_empty())
             .or_else(|| mongo_uri_database(&mongo.uri));
     }
+    if let BackendConfig::TerminusDb(terminus) = config {
+        return terminus.database.clone().filter(|db| !db.trim().is_empty());
+    }
     if let BackendConfig::D1(d1) = config {
         let id = d1.database_id.trim();
         return if id.is_empty() {
@@ -88,7 +100,8 @@ pub fn configured_database(config: &BackendConfig) -> Option<String> {
     let (BackendConfig::Postgres { url, .. }
     | BackendConfig::Neon { url, .. }
     | BackendConfig::Supabase { url, .. }
-    | BackendConfig::MySql { url, .. }) = config
+    | BackendConfig::MySql { url, .. }
+    | BackendConfig::Dolt { url, .. }) = config
     else {
         return None;
     };
@@ -169,7 +182,8 @@ mod tests {
             BackendConfig::Postgres { url, .. }
             | BackendConfig::Neon { url, .. }
             | BackendConfig::Supabase { url, .. }
-            | BackendConfig::MySql { url, .. } => url,
+            | BackendConfig::MySql { url, .. }
+            | BackendConfig::Dolt { url, .. } => url,
             _ => panic!("not a URL-shaped backend"),
         }
     }
@@ -220,6 +234,31 @@ mod tests {
         assert_eq!(url_of(&scoped), "mysql://app@h:3306/shop?ssl-mode=disabled");
     }
 
+    /// Dolt is listed and scoped exactly like MySQL (ADR-0191): one server,
+    /// many databases, the picked one becomes the default.
+    #[test]
+    fn dolt_changes_its_default_database_and_reads_it_back() {
+        let config = BackendConfig::Dolt {
+            url: "mysql://root@h:3306?ssl-mode=disabled".into(),
+            ssh: None,
+        };
+        assert_eq!(configured_database(&config), None);
+        let scoped = scoped_to_database(config, "ledger").expect("scoped");
+        assert!(matches!(scoped, BackendConfig::Dolt { .. }), "{scoped:?}");
+        assert_eq!(
+            url_of(&scoped),
+            "mysql://root@h:3306/ledger?ssl-mode=disabled"
+        );
+        assert_eq!(configured_database(&scoped).as_deref(), Some("ledger"));
+        // No maintenance-database default: like MySQL it opens without one.
+        let listed = with_listing_default(BackendConfig::Dolt {
+            url: "mysql://root@h:3306".into(),
+            ssh: None,
+        })
+        .expect("ok");
+        assert_eq!(url_of(&listed), "mysql://root@h:3306");
+    }
+
     #[test]
     fn a_single_database_engine_refuses() {
         let err = scoped_to_database(BackendConfig::turso(":memory:"), "other")
@@ -265,6 +304,39 @@ mod tests {
     #[test]
     fn a_single_database_engine_reports_none() {
         assert_eq!(configured_database(&BackendConfig::turso(":memory:")), None);
+    }
+
+    fn terminus(database: Option<&str>) -> BackendConfig {
+        BackendConfig::TerminusDb(dbboard_terminusdb::TerminusConfig {
+            base_url: "http://127.0.0.1:6363".into(),
+            organization: None,
+            database: database.map(str::to_owned),
+            user: "admin".into(),
+            password: "pw".into(),
+        })
+    }
+
+    /// A server-wide TerminusDB connection opens one of the team's databases
+    /// by setting its database field (ADR-0197).
+    #[test]
+    fn terminusdb_is_scoped_by_its_database_field() {
+        let BackendConfig::TerminusDb(scoped) =
+            scoped_to_database(terminus(None), "shop").expect("scoped")
+        else {
+            panic!("still TerminusDB")
+        };
+        assert_eq!(scoped.database.as_deref(), Some("shop"));
+        assert_eq!(scoped.password, "pw");
+    }
+
+    #[test]
+    fn terminusdb_reports_the_database_it_was_saved_with() {
+        assert_eq!(
+            configured_database(&terminus(Some("shop"))).as_deref(),
+            Some("shop")
+        );
+        assert_eq!(configured_database(&terminus(None)), None);
+        assert_eq!(configured_database(&terminus(Some(" "))), None);
     }
 
     /// A `MongoDB` connection chooses its database with a field of its own,

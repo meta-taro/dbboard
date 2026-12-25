@@ -27,9 +27,10 @@ use std::sync::{Arc, PoisonError, RwLock, Weak};
 
 use async_trait::async_trait;
 use dbboard_core::{
-    classify_read_only, too_many_rows_error, Capabilities, Column, ColumnInfo, DatabaseAdapter,
-    DbError, DbResult, ForeignKey, IndexInfo, QueryResult, ReadOnlyStatement, Row, SqlDialect,
-    TableInfo, TableSchema, Value, MAX_RESULT_ROWS,
+    classify_read_only, classify_read_only_temporal, too_many_rows_error, Capabilities, Column,
+    ColumnInfo, DatabaseAdapter, DbError, DbResult, ForeignKey, HistoryReader, IndexInfo,
+    QueryResult, ReadOnlyStatement, Row, SqlDialect, TableInfo, TableSchema, Value,
+    MAX_RESULT_ROWS,
 };
 use futures_util::TryStreamExt;
 use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode, PgValueRef};
@@ -37,6 +38,8 @@ use sqlx::{Column as _, Either, Executor as _, Row as _, TypeInfo as _, ValueRef
 
 mod dsql_auth;
 mod table_ddl;
+mod xtdb;
+mod xtdb_history;
 
 use table_ddl::{assemble_table_ddl, ColumnDef, ConstraintDef, SequenceDef, TableDdlParts};
 
@@ -304,6 +307,10 @@ pub struct PostgresAdapter {
     // [`FLAVOR_NEON`]. A `'static str` because the only flavors are
     // compile-time constants in this crate.
     flavor: &'static str,
+    // Present when the server answered as XTDB at connect (ADR-0193). XTDB
+    // is recognised by asking, never declared, so `flavor` stays
+    // `postgres` and this decides every place XTDB's SQL differs.
+    xtdb: Option<xtdb_history::XtdbHistory>,
 }
 
 impl PostgresAdapter {
@@ -409,6 +416,7 @@ impl PostgresAdapter {
         Ok(Self {
             pool: PoolHandle::Refreshing(shared),
             flavor: FLAVOR_AURORA_DSQL,
+            xtdb: None,
         })
     }
 
@@ -436,11 +444,34 @@ impl PostgresAdapter {
             .connect_with(harden_ssl_mode(options))
             .await
             .map_err(|e| classify_error(&e))?;
+        // Only an undeclared Postgres connection can be XTDB: a server saved
+        // as Neon, Supabase or Aurora DSQL is what it says, and is spared
+        // the round trip.
+        let xtdb = (flavor == FLAVOR_POSTGRES && is_xtdb(&pool).await)
+            .then(|| xtdb_history::XtdbHistory { pool: pool.clone() });
         Ok(Self {
             pool: PoolHandle::Static(pool),
             flavor,
+            xtdb,
         })
     }
+
+    /// How this connection's read-only transaction is opened.
+    fn txn_style(&self) -> TxnStyle {
+        TxnStyle::of(self.flavor, self.xtdb.is_some())
+    }
+}
+
+/// Whether the server is XTDB. Detection is by asking, never by the
+/// connection's name or URL, and a failure of any kind means "not XTDB"
+/// rather than an error on screen, as for Dolt (ADR-0165). The question is
+/// one every server answers, so asking it costs an ordinary server nothing
+/// in its error log.
+async fn is_xtdb(pool: &PgPool) -> bool {
+    sqlx::query_scalar::<_, String>(xtdb::DETECT_SQL)
+        .fetch_one(pool)
+        .await
+        .is_ok_and(|v| xtdb::names_xtdb(&v))
 }
 
 /// Mint a fresh Aurora DSQL IAM token from `params` and open a pool
@@ -531,16 +562,21 @@ impl DatabaseAdapter for PostgresAdapter {
     }
 
     fn capabilities(&self) -> Capabilities {
+        // XTDB has no foreign keys, no secondary indexes and none of the
+        // catalog functions DDL is rebuilt from (ADR-0192). Saying so lets
+        // the structure view, the relationship sweep and the dump skip them
+        // instead of reporting an error per table.
+        let xtdb = self.xtdb.is_some();
         Capabilities {
             has_describe_table: true,
-            has_table_ddl: true,
+            has_table_ddl: !xtdb,
             has_execute: true,
             // Foreign keys are read from `pg_catalog` (ADR-0054). Aurora DSQL
             // does not support foreign-key constraints, so the query simply
             // returns no rows there — the capability stays advertised because
             // the introspection path itself works on every flavor.
-            has_foreign_keys: true,
-            has_list_indexes: true,
+            has_foreign_keys: !xtdb,
+            has_list_indexes: !xtdb,
             // Aurora DSQL rejects mixed DDL+DML in one transaction and caps a
             // transaction at a single DDL statement (ADR-0021), so it cannot
             // honour an atomic multi-statement restore — it falls back to
@@ -549,8 +585,13 @@ impl DatabaseAdapter for PostgresAdapter {
             has_atomic_restore: self.flavor != FLAVOR_AURORA_DSQL,
             // Aurora DSQL has one database, fixed (ADR-0021): nothing to list.
             has_list_databases: self.flavor != FLAVOR_AURORA_DSQL,
+            has_history: xtdb,
             ..Capabilities::default()
         }
+    }
+
+    fn history(&self) -> Option<&dyn HistoryReader> {
+        self.xtdb.as_ref().map(|h| h as &dyn HistoryReader)
     }
 
     async fn ping(&self) -> DbResult<()> {
@@ -589,10 +630,14 @@ impl DatabaseAdapter for PostgresAdapter {
                 "Aurora DSQL has a single database".into(),
             ));
         }
-        let result = self
-            .query(LIST_DATABASES_SQL)
-            .await
-            .map_err(reclassify_schema)?;
+        // XTDB serves one database per node and lacks the privilege check
+        // the Postgres listing filters on.
+        let sql = if self.xtdb.is_some() {
+            xtdb::CURRENT_DATABASE_SQL
+        } else {
+            LIST_DATABASES_SQL
+        };
+        let result = self.query(sql).await.map_err(reclassify_schema)?;
         result
             .rows
             .iter()
@@ -661,6 +706,13 @@ impl DatabaseAdapter for PostgresAdapter {
                 )
             })
             .collect::<DbResult<Vec<_>>>()?;
+        // XTDB's system columns are the table's history, not its data:
+        // `SELECT *` leaves them out, and so does the column list.
+        let columns = if self.xtdb.is_some() {
+            xtdb::without_system_columns(columns)
+        } else {
+            columns
+        };
 
         Ok(TableSchema {
             table: table.clone(),
@@ -675,6 +727,10 @@ impl DatabaseAdapter for PostgresAdapter {
         // simply an empty result — not an error — so no missing-table check
         // is needed here; the caller already holds the table from
         // `list_tables`.
+        if self.xtdb.is_some() {
+            // XTDB has no foreign keys, and cannot parse the catalog query.
+            return Ok(Vec::new());
+        }
         let schema = table.schema.as_deref().unwrap_or("public");
         let pool = self.pool.current();
 
@@ -704,6 +760,10 @@ impl DatabaseAdapter for PostgresAdapter {
     }
 
     async fn list_indexes(&self, table: &TableInfo) -> DbResult<Vec<IndexInfo>> {
+        if self.xtdb.is_some() {
+            // XTDB has no secondary indexes, and cannot parse the catalog query.
+            return Ok(Vec::new());
+        }
         let schema = table.schema.as_deref().unwrap_or("public");
         let pool = self.pool.current();
         let rows = sqlx::query(INDEXES_SQL)
@@ -728,6 +788,11 @@ impl DatabaseAdapter for PostgresAdapter {
     }
 
     async fn table_ddl(&self, table: &TableInfo) -> DbResult<String> {
+        if self.xtdb.is_some() {
+            return Err(DbError::Capability(
+                "XTDB tables have no DDL: they take their columns from the rows written".into(),
+            ));
+        }
         // Unqualified `TableInfo` defaults to `public`, matching
         // `describe_table` and where unqualified DDL lands.
         let schema = table.schema.as_deref().unwrap_or("public");
@@ -876,12 +941,22 @@ impl DatabaseAdapter for PostgresAdapter {
         // Prove a single read-only statement under the Postgres grammar,
         // and learn whether it is a cursor-able query or an EXPLAIN (a
         // utility statement that cannot be a cursor source).
-        let kind = classify_read_only(sql, SqlDialect::Postgres)?;
+        //
+        // On XTDB the check first cuts out the literal-only temporal clauses
+        // (`FOR ALL SYSTEM_TIME`, `FOR VALID_TIME AS OF DATE '…'`) the
+        // Postgres grammar does not know; every other part of the statement
+        // is checked as usual (ADR-0193). Other servers would reject those
+        // clauses anyway, so they keep the plain check.
+        let kind = if self.xtdb.is_some() {
+            classify_read_only_temporal(sql, SqlDialect::Postgres)?
+        } else {
+            classify_read_only(sql, SqlDialect::Postgres)?
+        };
         // The transaction body lives in a free `async fn`: nesting the
         // sqlx `Executor` borrows inside an `#[async_trait]` method trips
         // the "implementation of `Executor` is not general enough" HRTB
         // error, which a plain async fn with concrete lifetimes avoids.
-        run_read_only_txn(self.pool.current(), self.flavor, sql, max_rows, kind).await
+        run_read_only_txn(self.pool.current(), self.txn_style(), sql, max_rows, kind).await
     }
 
     async fn execute(&self, sql: &str) -> DbResult<u64> {
@@ -939,6 +1014,31 @@ async fn exec_in_txn(conn: &mut sqlx::PgConnection, sql: &str) -> DbResult<()> {
     Ok(())
 }
 
+/// How a server takes the read-only transaction: which preamble it accepts
+/// and whether it can row-cap with a cursor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TxnStyle {
+    /// Postgres, `CockroachDB`, Neon, Supabase.
+    Standard,
+    /// Aurora DSQL: no `SET TRANSACTION`, no cursors (ADR-0021, ADR-0061).
+    Dsql,
+    /// XTDB: `SET TRANSACTION READ ONLY` but no `SET LOCAL`, and no cursors
+    /// (ADR-0193).
+    Xtdb,
+}
+
+impl TxnStyle {
+    fn of(flavor: &str, xtdb: bool) -> Self {
+        if xtdb {
+            Self::Xtdb
+        } else if flavor == FLAVOR_AURORA_DSQL {
+            Self::Dsql
+        } else {
+            Self::Standard
+        }
+    }
+}
+
 /// Session statements that turn an open transaction into the read-only,
 /// self-cancelling one ADR-0046 §8 relies on: `SET TRANSACTION READ ONLY`
 /// (the engine rejects every write for the transaction's life) and a
@@ -952,9 +1052,17 @@ async fn exec_in_txn(conn: &mut sqlx::PgConnection, sql: &str) -> DbResult<()> {
 /// the pre-connection [`classify_read_only`] AST guard — which already
 /// rejects every write, multi-statement batch, and data-modifying CTE
 /// before a connection is even opened.
-fn read_only_preamble(flavor: &str) -> Vec<String> {
-    if flavor == FLAVOR_AURORA_DSQL {
-        return Vec::new();
+///
+/// XTDB takes `SET TRANSACTION READ ONLY` and enforces it, but does not
+/// parse `SET LOCAL`. Its plain `SET statement_timeout` is accepted, not
+/// enforced, and survives `ROLLBACK` (measured on 2.2.1), so sending it
+/// would cancel nothing and only change the pooled connection for whoever
+/// uses it next. XTDB gets the read-only statement alone.
+fn read_only_preamble(style: TxnStyle) -> Vec<String> {
+    match style {
+        TxnStyle::Dsql => return Vec::new(),
+        TxnStyle::Xtdb => return vec!["SET TRANSACTION READ ONLY".to_string()],
+        TxnStyle::Standard => {}
     }
     vec![
         "SET TRANSACTION READ ONLY".to_string(),
@@ -974,9 +1082,9 @@ fn read_only_preamble(flavor: &str) -> Vec<String> {
 /// classifier is the sole read-only guard. Either way the sqlx
 /// `Transaction` rolls back on drop, so an early `?` return never leaves
 /// the pooled connection mid-transaction.
-async fn run_read_only_txn(
+pub(crate) async fn run_read_only_txn(
     pool: PgPool,
-    flavor: &str,
+    style: TxnStyle,
     sql: &str,
     max_rows: usize,
     kind: ReadOnlyStatement,
@@ -985,7 +1093,7 @@ async fn run_read_only_txn(
     // Each as a single statement (not one `raw_sql` batch): the simple-query
     // batch protocol widens the sqlx `Executor` lifetime bounds enough to
     // trip the "not general enough" HRTB error under `#[async_trait]`.
-    for stmt in read_only_preamble(flavor) {
+    for stmt in read_only_preamble(style) {
         sqlx::query(&stmt)
             .execute(&mut *tx)
             .await
@@ -998,7 +1106,7 @@ async fn run_read_only_txn(
         // not a textual `LIMIT` wrapped around arbitrary SQL. Aurora DSQL
         // rejects `DECLARE CURSOR`, so there we stream the portal and
         // stop after `max_rows` instead (same wire cap, no cursor).
-        ReadOnlyStatement::Query if caps_with_cursor(flavor) => {
+        ReadOnlyStatement::Query if caps_with_cursor(style) => {
             fetch_via_cursor(&mut tx, sql, max_rows).await
         }
         ReadOnlyStatement::Query => fetch_capped_stream(&mut tx, sql, max_rows).await,
@@ -1028,9 +1136,10 @@ async fn run_read_only_txn(
 /// rejects `DECLARE CURSOR` (`unsupported statement: DeclareCursor`,
 /// ADR-0061) — cursors are on its unsupported-features list, correcting
 /// the original ADR-0061 assumption — so there the cap streams the portal
-/// and stops after `max_rows` instead ([`fetch_capped_stream`]).
-fn caps_with_cursor(flavor: &str) -> bool {
-    flavor != FLAVOR_AURORA_DSQL
+/// and stops after `max_rows` instead ([`fetch_capped_stream`]). XTDB has
+/// no `DECLARE` either.
+fn caps_with_cursor(style: TxnStyle) -> bool {
+    style == TxnStyle::Standard
 }
 
 /// Takes a concrete `&mut PgConnection` (not `&mut Transaction`) so the
@@ -1460,6 +1569,7 @@ mod tests {
             let adapter = super::PostgresAdapter {
                 pool: super::PoolHandle::Static(pool),
                 flavor,
+                xtdb: None,
             };
             assert_eq!(
                 adapter.capabilities().has_list_databases,
@@ -1475,6 +1585,7 @@ mod tests {
         let adapter = super::PostgresAdapter {
             pool: super::PoolHandle::Static(pool),
             flavor: FLAVOR_POSTGRES,
+            xtdb: None,
         };
         assert!(adapter.capabilities().has_describe_table);
     }
@@ -1489,6 +1600,7 @@ mod tests {
             let adapter = super::PostgresAdapter {
                 pool: super::PoolHandle::Static(pool.clone()),
                 flavor,
+                xtdb: None,
             };
             assert!(adapter.capabilities().has_table_ddl);
         }
@@ -1508,6 +1620,7 @@ mod tests {
             let adapter = super::PostgresAdapter {
                 pool: super::PoolHandle::Static(pool.clone()),
                 flavor,
+                xtdb: None,
             };
             assert!(adapter.capabilities().has_execute, "flavor {flavor}");
         }
@@ -1523,12 +1636,14 @@ mod tests {
             let adapter = super::PostgresAdapter {
                 pool: super::PoolHandle::Static(pool.clone()),
                 flavor,
+                xtdb: None,
             };
             assert!(adapter.capabilities().has_atomic_restore, "flavor {flavor}");
         }
         let dsql = super::PostgresAdapter {
             pool: super::PoolHandle::Static(pool),
             flavor: FLAVOR_AURORA_DSQL,
+            xtdb: None,
         };
         assert!(
             !dsql.capabilities().has_atomic_restore,
@@ -1551,6 +1666,7 @@ mod tests {
             let adapter = super::PostgresAdapter {
                 pool: super::PoolHandle::Static(pool.clone()),
                 flavor,
+                xtdb: None,
             };
             assert!(adapter.capabilities().has_foreign_keys, "flavor {flavor}");
         }
@@ -1701,6 +1817,7 @@ mod tests {
         super::PostgresAdapter {
             pool: super::PoolHandle::Static(pool),
             flavor: FLAVOR_POSTGRES,
+            xtdb: None,
         }
     }
 
@@ -1712,7 +1829,7 @@ mod tests {
     #[test]
     fn read_only_preamble_sets_read_only_and_timeout_on_standard_postgres() {
         for flavor in [FLAVOR_POSTGRES, FLAVOR_NEON, FLAVOR_SUPABASE] {
-            let stmts = read_only_preamble(flavor);
+            let stmts = read_only_preamble(super::TxnStyle::of(flavor, false));
             assert_eq!(stmts.len(), 2, "flavor {flavor}");
             assert_eq!(stmts[0], "SET TRANSACTION READ ONLY", "flavor {flavor}");
             assert!(
@@ -1730,7 +1847,7 @@ mod tests {
     /// pre-connection classifier (ADR-0021, ADR-0046 §8).
     #[test]
     fn read_only_preamble_is_empty_on_aurora_dsql() {
-        assert!(read_only_preamble(FLAVOR_AURORA_DSQL).is_empty());
+        assert!(read_only_preamble(super::TxnStyle::of(FLAVOR_AURORA_DSQL, false)).is_empty());
     }
 
     /// Standard Postgres flavors cap a read-only query with a server-side
@@ -1739,7 +1856,10 @@ mod tests {
     #[test]
     fn caps_with_cursor_on_standard_postgres() {
         for flavor in [FLAVOR_POSTGRES, FLAVOR_NEON, FLAVOR_SUPABASE] {
-            assert!(caps_with_cursor(flavor), "flavor {flavor}");
+            assert!(
+                caps_with_cursor(super::TxnStyle::of(flavor, false)),
+                "flavor {flavor}"
+            );
         }
     }
 
@@ -1748,7 +1868,10 @@ mod tests {
     /// portal and stop after `max_rows` rather than open a cursor.
     #[test]
     fn does_not_cap_with_cursor_on_aurora_dsql() {
-        assert!(!caps_with_cursor(FLAVOR_AURORA_DSQL));
+        assert!(!caps_with_cursor(super::TxnStyle::of(
+            FLAVOR_AURORA_DSQL,
+            false
+        )));
     }
 
     /// `query_read_only` classifies before it connects: a write is

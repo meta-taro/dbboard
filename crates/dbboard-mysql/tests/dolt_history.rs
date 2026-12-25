@@ -106,3 +106,17 @@ async fn dolt_history_reads_back_what_was_committed() {
     run(&adapter, &format!("DROP TABLE `{name}`")).await;
     run(&adapter, "CALL DOLT_COMMIT('-am', 'cleanup')").await;
 }
+
+/// A connection declared as Dolt (ADR-0191) reports the `dolt` id, and its
+/// history is still the one found by asking the server.
+#[tokio::test]
+async fn a_dolt_connection_reports_its_own_id_and_keeps_its_history() {
+    let Some(config) = config_from_env() else {
+        eprintln!("skipping: DBBOARD_DOLT_URL not set");
+        return;
+    };
+    let adapter = MySqlAdapter::connect_dolt(config).await.expect("connect");
+    assert_eq!(adapter.id(), "dolt");
+    assert!(adapter.capabilities().has_history, "Dolt was not detected");
+    assert!(adapter.history().is_some());
+}

@@ -46,6 +46,10 @@ describe('defaultPort', () => {
     expect(defaultPort('mysql')).toBe(3306);
   });
 
+  it('is 3306 for Dolt, which is MySQL on the wire', () => {
+    expect(defaultPort('dolt')).toBe(3306);
+  });
+
   it.each(['postgres', 'neon', 'supabase', 'aurora_dsql'] as ConnectionKind[])(
     'is 5432 for the Postgres-family kind %s',
     (kind) => {
@@ -57,6 +61,10 @@ describe('defaultPort', () => {
 describe('schemeFor', () => {
   it('is mysql for MySQL', () => {
     expect(schemeFor('mysql')).toBe('mysql');
+  });
+
+  it('is mysql for Dolt', () => {
+    expect(schemeFor('dolt')).toBe('mysql');
   });
 
   it.each(['postgres', 'neon', 'supabase', 'aurora_dsql'] as ConnectionKind[])(

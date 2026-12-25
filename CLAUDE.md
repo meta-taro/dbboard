@@ -95,6 +95,9 @@ These commands are wired into the git hooks (see "Git Hooks" below).
 - **Comment the *why*, not the *what*.** Add comments for non-obvious logic,
   hidden constraints, and workarounds. Do not narrate what the code already
   says.
+- **A comment never says who asked for something**, and never carries a date
+  or a change history. Those belong in the commit message and in
+  `docs/decisions.md` (ADR-0198).
 - Mark temporary code with `// TODO(short-reason)` or `// FIXME(reason)`.
 
 ## Architecture
@@ -206,6 +209,20 @@ The two repos:
 ```
 
 Types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`.
+
+The body is required and says **why** the change is needed. Who asked for it
+is not a reason and is never written: no names, no roles, no "at the request
+of". When the commit adds code comments, list each one under a
+`Comment intent:` heading, one line per comment:
+
+```
+Comment intent:
+- crates/x/src/lib.rs:42: the driver returns rows unsorted
+```
+
+`scripts/write-guard.mjs` enforces this in the commit-msg hook and in CI,
+and refuses names from the out-of-repo word list in edits, staged changes
+and messages (ADR-0198).
 
 ### Pre-Push Checklist (for the human)
 

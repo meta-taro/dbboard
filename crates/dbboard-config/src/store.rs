@@ -206,6 +206,14 @@ pub enum ConnectionKind {
     MySql {
         keyring_url_ref: String,
     },
+    /// A Dolt connection (ADR-0191). Shape is byte-identical to
+    /// [`ConnectionKind::MySql`]: Dolt speaks the `MySQL` wire protocol and is
+    /// served by the same adapter. The discriminator is the only distinction,
+    /// so the connection list can name it Dolt rather than generic `MySQL`, the
+    /// way [`ConnectionKind::Neon`] sits over the Postgres adapter.
+    Dolt {
+        keyring_url_ref: String,
+    },
     /// A Neon connection (ADR-0018). Shape is byte-identical to
     /// [`ConnectionKind::Postgres`]; the discriminator is the only
     /// distinction so the connection picker and capability output can
@@ -313,6 +321,24 @@ pub enum ConnectionKind {
         #[serde(default, skip_serializing_if = "RedisService::is_plain")]
         service: RedisService,
     },
+    /// A TerminusDB server (ADR-0197), reached over its HTTP API with basic
+    /// auth. Everything but the password is inline; the password lives only in
+    /// the keychain. `organization` is the team, `None` meaning `admin`;
+    /// `database` is `None` for a server-wide connection, which lists the
+    /// team's databases a level below it (ADR-0162).
+    ///
+    /// Spelled `TerminusDb` in Rust; the discriminator is pinned to
+    /// `kind = "terminusdb"` because `snake_case` would emit `terminus_db`.
+    #[serde(rename = "terminusdb")]
+    TerminusDb {
+        base_url: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        organization: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        database: Option<String>,
+        user: String,
+        keyring_password_ref: String,
+    },
 }
 
 /// Which Redis-compatible service a [`ConnectionKind::Redis`] entry is.
@@ -364,6 +390,7 @@ impl ConnectionKind {
             ConnectionKind::D1 { .. } => "Cloudflare D1",
             ConnectionKind::Postgres { .. } => "Postgres",
             ConnectionKind::MySql { .. } => "MySQL",
+            ConnectionKind::Dolt { .. } => "Dolt",
             ConnectionKind::Neon { .. } => "Neon",
             ConnectionKind::Supabase { .. } => "Supabase",
             ConnectionKind::AuroraDsql { .. } => "Aurora DSQL",
@@ -371,6 +398,7 @@ impl ConnectionKind {
             ConnectionKind::Firestore { .. } => "Firestore",
             ConnectionKind::MongoDb { .. } => "MongoDB",
             ConnectionKind::Redis { service, .. } => service.label(),
+            ConnectionKind::TerminusDb { .. } => "TerminusDB",
         }
     }
 
@@ -409,6 +437,7 @@ impl ConnectionKind {
             self,
             ConnectionKind::Postgres { .. }
                 | ConnectionKind::MySql { .. }
+                | ConnectionKind::Dolt { .. }
                 | ConnectionKind::Neon { .. }
                 | ConnectionKind::Supabase { .. }
                 | ConnectionKind::AuroraDsql { .. }
@@ -1021,6 +1050,53 @@ keyring_token_ref = "dbboard.prod-d1.token"
     }
 
     #[test]
+    fn parses_a_terminusdb_entry() {
+        let toml_src = r#"
+version = 1
+
+[[connections]]
+id                   = "graph"
+name                 = "Graph"
+kind                 = "terminusdb"
+base_url             = "http://127.0.0.1:6363"
+organization         = "team"
+database             = "shop"
+user                 = "admin"
+keyring_password_ref = "dbboard.graph.password"
+"#;
+        let file = ConnectionFile::parse(toml_src).expect("terminusdb entry parses");
+        assert_eq!(
+            file.connections[0].kind,
+            ConnectionKind::TerminusDb {
+                base_url: "http://127.0.0.1:6363".to_string(),
+                organization: Some("team".to_string()),
+                database: Some("shop".to_string()),
+                user: "admin".to_string(),
+                keyring_password_ref: "dbboard.graph.password".to_string(),
+            }
+        );
+        assert_eq!(file.connections[0].kind.adapter_label(), "TerminusDB");
+        assert!(!file.connections[0].kind.supports_ssh_tunnel());
+    }
+
+    /// A server-wide connection leaves both optional fields out of the file.
+    #[test]
+    fn a_terminusdb_entry_without_team_or_database_round_trips() {
+        let kind = ConnectionKind::TerminusDb {
+            base_url: "http://127.0.0.1:6363".to_string(),
+            organization: None,
+            database: None,
+            user: "admin".to_string(),
+            keyring_password_ref: "dbboard.graph.password".to_string(),
+        };
+        let written = toml::to_string(&kind).expect("serialises");
+        assert!(written.contains(r#"kind = "terminusdb""#), "{written}");
+        assert!(!written.contains("organization"), "{written}");
+        assert!(!written.contains("database"), "{written}");
+        assert!(!written.contains("password ="), "{written}");
+    }
+
+    #[test]
     fn parses_a_neon_entry() {
         let toml_src = r#"
 version = 1
@@ -1396,6 +1472,31 @@ keyring_url_ref = "dbboard.shop-mysql.url"
     }
 
     #[test]
+    fn parses_a_dolt_entry() {
+        let toml_src = r#"
+version = 1
+
+[[connections]]
+id              = "ledger-dolt"
+name            = "Ledger"
+kind            = "dolt"
+keyring_url_ref = "dbboard.ledger-dolt.url"
+"#;
+        let file = ConnectionFile::parse(toml_src).expect("dolt entry parses");
+        let kind = &file.connections[0].kind;
+        assert_eq!(
+            kind,
+            &ConnectionKind::Dolt {
+                keyring_url_ref: "dbboard.ledger-dolt.url".to_string(),
+            }
+        );
+        // Dolt is reached over the MySQL wire, so it takes a bastion the way
+        // a `mysql` connection does.
+        assert!(kind.supports_ssh_tunnel());
+        assert_eq!(kind.adapter_label(), "Dolt");
+    }
+
+    #[test]
     fn unknown_kind_is_a_parse_error() {
         // `oracle` is a genuinely unsupported engine — using a real-but-absent
         // adapter name keeps this a true "unknown kind" test even as new kinds
@@ -1518,6 +1619,13 @@ path = ":memory:"
                     "Shop MySQL",
                     ConnectionKind::MySql {
                         keyring_url_ref: "dbboard.shop-mysql.url".to_string(),
+                    },
+                ),
+                plain(
+                    "ledger-dolt",
+                    "Ledger",
+                    ConnectionKind::Dolt {
+                        keyring_url_ref: "dbboard.ledger-dolt.url".to_string(),
                     },
                 ),
                 plain(

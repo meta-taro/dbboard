@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import type { Column } from '$lib/api';
 import {
   blameRows,
+  commitDetails,
   diffRows,
+  historyKey,
   keepsNoHistory,
   keyFor,
   parentOf,
@@ -32,6 +34,23 @@ describe('shortHash', () => {
 
   it('leaves a short ref such as HEAD alone', () => {
     expect(shortHash('HEAD')).toBe('HEAD');
+  });
+
+  it('shows an instant whole, since its first seven characters are only the year', () => {
+    expect(shortHash('2026-12-23 00:19:07.137405')).toBe('2026-12-23 00:19:07.137405');
+  });
+});
+
+describe('commitDetails', () => {
+  it('names the author and the date', () => {
+    expect(
+      commitDetails({ hash: 'k2v8h0q5mnb3', author: 'ana', email: '', date: '2026-11-02', message: 'm' }),
+    ).toEqual(['ana', '2026-11-02']);
+  });
+
+  it('adds nothing when the hash is the instant and nobody is recorded', () => {
+    const at = '2026-12-23 00:19:07.137405';
+    expect(commitDetails({ hash: at, author: '', email: '', date: at, message: 'items' })).toEqual([]);
   });
 });
 
@@ -162,5 +181,18 @@ describe('keepsNoHistory', () => {
   it('leaves every other error an error', () => {
     expect(keepsNoHistory('capability unavailable: describe_table not supported')).toBe(false);
     expect(keepsNoHistory('query failed: keeps only its latest value')).toBe(false);
+  });
+});
+
+describe('historyKey', () => {
+  it('takes the key the history names over the declared one', () => {
+    expect(historyKey(['_id'], [])).toEqual(['_id']);
+    expect(historyKey(['_id'], ['id'])).toEqual(['_id']);
+  });
+
+  it('falls back to the declared primary key', () => {
+    expect(historyKey(null, ['id', 'code'])).toEqual(['id', 'code']);
+    expect(historyKey([], ['id'])).toEqual(['id']);
+    expect(historyKey(null, [])).toEqual([]);
   });
 });

@@ -6,6 +6,7 @@ import {
   countRows,
   dialectForKind,
   structuredQuery,
+  terminusDocumentQuery,
   mongoFindCommand,
   browseQuery,
   countQuery,
@@ -16,6 +17,11 @@ import {
 describe('dialectForKind', () => {
   it('maps the MySQL adapter kind to the back-tick dialect', () => {
     expect(dialectForKind('mysql')).toBe('mysql');
+  });
+
+  // A `dolt` connection is the MySQL adapter under its own label (ADR-0191).
+  it('maps the Dolt kind to the back-tick dialect too', () => {
+    expect(dialectForKind('dolt')).toBe('mysql');
   });
 
   // Every other adapter we ship (Postgres family, SQLite/libSQL, D1) accepts
@@ -230,6 +236,30 @@ describe('browseQuery', () => {
     expect(browseQuery({ schema: null, name: 'orders' }, 100, 'mongodb')).toBe(
       mongoFindCommand({ schema: null, name: 'orders' }, 100),
     );
+  });
+});
+
+// TerminusDB takes a document query in JSON (ADR-0197): the class is `type`,
+// and the bound is `count`. Its adapter cannot count, so the menu has no count.
+describe('terminusdb', () => {
+  it('browses with a bounded document query', () => {
+    expect(browseQuery({ schema: null, name: 'Product' }, 100, 'terminusdb')).toBe(
+      terminusDocumentQuery({ schema: null, name: 'Product' }, 100),
+    );
+    expect(terminusDocumentQuery({ schema: null, name: 'Product' }, 100)).toBe(
+      '{\n  "type": "Product",\n  "count": 100\n}',
+    );
+  });
+
+  it('escapes the class name and bounds the count', () => {
+    expect(terminusDocumentQuery({ schema: null, name: 'we"ird' }, 0)).toBe(
+      '{\n  "type": "we\\"ird",\n  "count": 1\n}',
+    );
+  });
+
+  it('is not SQL, so the grid stays read-only and there is no count', () => {
+    expect(usesStructuredQuery('terminusdb')).toBe(true);
+    expect(countQuery({ schema: null, name: 'Product' }, 'terminusdb')).toBeNull();
   });
 });
 

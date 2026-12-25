@@ -43,6 +43,8 @@ use crate::store::{
 };
 
 mod repair;
+#[cfg(test)]
+mod terminusdb_tests;
 
 /// User-supplied draft for **adding** a new connection.
 ///
@@ -143,6 +145,10 @@ pub enum ConnectionKindDraft {
     MySql {
         url: String,
     },
+    /// Dolt over the `MySQL` adapter (ADR-0191); same shape as `MySql`.
+    Dolt {
+        url: String,
+    },
     Neon {
         url: String,
     },
@@ -187,6 +193,15 @@ pub enum ConnectionKindDraft {
         url: String,
         cluster: bool,
         service: RedisService,
+    },
+    /// A TerminusDB server (ADR-0197). Only the password reaches the
+    /// keychain; the URL, team, database and user are plain settings.
+    TerminusDb {
+        base_url: String,
+        organization: Option<String>,
+        database: Option<String>,
+        user: String,
+        password: String,
     },
 }
 
@@ -306,6 +321,9 @@ pub enum ConnectionKindEditDraft {
     MySql {
         url: SecretField,
     },
+    Dolt {
+        url: SecretField,
+    },
     Neon {
         url: SecretField,
     },
@@ -344,6 +362,15 @@ pub enum ConnectionKindEditDraft {
         url: SecretField,
         cluster: bool,
         service: RedisService,
+    },
+    /// TerminusDB (ADR-0197). A connection always has a password, so two
+    /// states are enough.
+    TerminusDb {
+        base_url: String,
+        organization: Option<String>,
+        database: Option<String>,
+        user: String,
+        password: SecretField,
     },
 }
 
@@ -597,7 +624,9 @@ impl ConnectionAdmin {
     ///
     /// - [`ConfigError::NotFound`] if no entry has id `id`, or the entry's
     ///   kind stores no DSN.
-    /// - [`ConfigError::Secret`] if the keychain read fails.
+    /// - [`ConfigError::Secret`] if the keychain read fails. A secret that is
+    ///   simply not there is not a failure: there is no password to keep,
+    ///   and `url` is returned as it is.
     /// - [`ConfigError::DsnUnparseable`] if either the stored DSN or `url`
     ///   does not parse. Failing loudly beats saving the connection back
     ///   without its password.
@@ -605,7 +634,13 @@ impl ConnectionAdmin {
         let key_ref = self
             .dsn_key_ref(id)?
             .ok_or_else(|| ConfigError::NotFound(id.to_string()))?;
-        let stored = self.secrets.get(key_ref)?;
+        // Nothing stored means no password to keep: the connection could not
+        // connect anyway, and this save is what repairs it.
+        let stored = match self.secrets.get(key_ref) {
+            Ok(stored) => stored,
+            Err(SecretError::NotFound(_)) => return Ok(url.to_string()),
+            Err(e) => return Err(e.into()),
+        };
         with_password(url, &stored)
             .ok_or_else(|| ConfigError::DsnUnparseable { id: id.to_string() })
     }
@@ -622,6 +657,7 @@ impl ConnectionAdmin {
         Ok(match &entry.kind {
             ConnectionKind::Postgres { keyring_url_ref }
             | ConnectionKind::MySql { keyring_url_ref }
+            | ConnectionKind::Dolt { keyring_url_ref }
             | ConnectionKind::Neon { keyring_url_ref }
             | ConnectionKind::Supabase { keyring_url_ref }
             | ConnectionKind::AuroraDsql { keyring_url_ref } => Some(keyring_url_ref.as_str()),
@@ -1396,6 +1432,14 @@ impl ConnectionAdmin {
     ) -> Result<(ConnectionKind, Vec<AppliedSecretWrite>), ConfigError> {
         let mut applied = Vec::new();
 
+        let draft_kind = match url_only_edit(existing, draft_kind) {
+            Ok((keyring_url_ref, url, build)) => {
+                let kind = self.apply_secret_edit(keyring_url_ref, url, &mut applied, build)?;
+                return Ok((kind, applied));
+            }
+            Err(other) => *other,
+        };
+
         let new_kind = match (existing, draft_kind) {
             (ConnectionKind::Turso { .. }, ConnectionKindEditDraft::Turso { path }) => {
                 ConnectionKind::Turso { path }
@@ -1420,34 +1464,6 @@ impl ConnectionAdmin {
                 },
                 draft @ ConnectionKindEditDraft::D1 { .. },
             ) => self.apply_d1_edit(id, keyring_token_ref, draft, &mut applied)?,
-            (
-                ConnectionKind::Postgres { keyring_url_ref },
-                ConnectionKindEditDraft::Postgres { url },
-            ) => self.apply_secret_edit(keyring_url_ref, url, &mut applied, |keyring_url_ref| {
-                ConnectionKind::Postgres { keyring_url_ref }
-            })?,
-            (ConnectionKind::MySql { keyring_url_ref }, ConnectionKindEditDraft::MySql { url }) => {
-                self.apply_secret_edit(keyring_url_ref, url, &mut applied, |keyring_url_ref| {
-                    ConnectionKind::MySql { keyring_url_ref }
-                })?
-            }
-            (ConnectionKind::Neon { keyring_url_ref }, ConnectionKindEditDraft::Neon { url }) => {
-                self.apply_secret_edit(keyring_url_ref, url, &mut applied, |keyring_url_ref| {
-                    ConnectionKind::Neon { keyring_url_ref }
-                })?
-            }
-            (
-                ConnectionKind::Supabase { keyring_url_ref },
-                ConnectionKindEditDraft::Supabase { url },
-            ) => self.apply_secret_edit(keyring_url_ref, url, &mut applied, |keyring_url_ref| {
-                ConnectionKind::Supabase { keyring_url_ref }
-            })?,
-            (
-                ConnectionKind::AuroraDsql { keyring_url_ref },
-                ConnectionKindEditDraft::AuroraDsql { url },
-            ) => self.apply_secret_edit(keyring_url_ref, url, &mut applied, |keyring_url_ref| {
-                ConnectionKind::AuroraDsql { keyring_url_ref }
-            })?,
             (
                 ConnectionKind::AuroraDsqlIam {
                     keyring_secret_key_ref,
@@ -1486,6 +1502,13 @@ impl ConnectionAdmin {
                 },
                 draft @ ConnectionKindEditDraft::Redis { .. },
             ) => self.apply_redis_edit(id, keyring_url_ref, draft, &mut applied)?,
+            (
+                ConnectionKind::TerminusDb {
+                    keyring_password_ref,
+                    ..
+                },
+                draft @ ConnectionKindEditDraft::TerminusDb { .. },
+            ) => self.apply_terminusdb_edit(id, keyring_password_ref, draft, &mut applied)?,
             (_, _) => {
                 return Err(ConfigError::KindMismatch { id: id.to_string() });
             }
@@ -1516,6 +1539,36 @@ impl ConnectionAdmin {
                 keyring_url_ref,
                 cluster,
                 service,
+            }
+        })
+    }
+
+    /// The TerminusDB arm of [`Self::apply_update_kind`], lifted out for
+    /// length alone, like the D1 arm below.
+    fn apply_terminusdb_edit(
+        &self,
+        id: &str,
+        existing_ref: &str,
+        draft: ConnectionKindEditDraft,
+        applied: &mut Vec<AppliedSecretWrite>,
+    ) -> Result<ConnectionKind, ConfigError> {
+        let ConnectionKindEditDraft::TerminusDb {
+            base_url,
+            organization,
+            database,
+            user,
+            password,
+        } = draft
+        else {
+            return Err(ConfigError::KindMismatch { id: id.to_string() });
+        };
+        self.apply_secret_edit(existing_ref, password, applied, |keyring_password_ref| {
+            ConnectionKind::TerminusDb {
+                base_url,
+                organization,
+                database,
+                user,
+                keyring_password_ref,
             }
         })
     }
@@ -1948,8 +2001,54 @@ fn zeroize_secret_writes(writes: &mut [(String, String)]) {
     }
 }
 
+/// The kinds whose whole edit is one secret URL (the Postgres family, `MySQL`
+/// and Dolt): the stored ref, the submitted URL, and how to rebuild the kind.
+/// Any other pairing — including a kind change — is handed back unchanged,
+/// boxed because the draft enum is large.
+type UrlOnlyEdit<'a> = (&'a str, SecretField, fn(String) -> ConnectionKind);
+
+fn url_only_edit(
+    existing: &ConnectionKind,
+    draft: ConnectionKindEditDraft,
+) -> Result<UrlOnlyEdit<'_>, Box<ConnectionKindEditDraft>> {
+    use ConnectionKindEditDraft as D;
+    Ok(match (existing, draft) {
+        (ConnectionKind::Postgres { keyring_url_ref }, D::Postgres { url }) => {
+            (keyring_url_ref, url, |keyring_url_ref| {
+                ConnectionKind::Postgres { keyring_url_ref }
+            })
+        }
+        (ConnectionKind::MySql { keyring_url_ref }, D::MySql { url }) => {
+            (keyring_url_ref, url, |keyring_url_ref| {
+                ConnectionKind::MySql { keyring_url_ref }
+            })
+        }
+        (ConnectionKind::Dolt { keyring_url_ref }, D::Dolt { url }) => {
+            (keyring_url_ref, url, |keyring_url_ref| {
+                ConnectionKind::Dolt { keyring_url_ref }
+            })
+        }
+        (ConnectionKind::Neon { keyring_url_ref }, D::Neon { url }) => {
+            (keyring_url_ref, url, |keyring_url_ref| {
+                ConnectionKind::Neon { keyring_url_ref }
+            })
+        }
+        (ConnectionKind::Supabase { keyring_url_ref }, D::Supabase { url }) => {
+            (keyring_url_ref, url, |keyring_url_ref| {
+                ConnectionKind::Supabase { keyring_url_ref }
+            })
+        }
+        (ConnectionKind::AuroraDsql { keyring_url_ref }, D::AuroraDsql { url }) => {
+            (keyring_url_ref, url, |keyring_url_ref| {
+                ConnectionKind::AuroraDsql { keyring_url_ref }
+            })
+        }
+        (_, other) => return Err(Box::new(other)),
+    })
+}
+
 /// Enumerate every keyring ref that a given [`ConnectionKind`] points
-/// at. `Turso` has none; `TursoRemote`, `D1`, `Postgres`, `MySql`, `Neon`, `Supabase`,
+/// at. `Turso` has none; `TursoRemote`, `D1`, `Postgres`, `MySql`, `Dolt`, `Neon`, `Supabase`,
 /// and `AuroraDsql` each carry exactly one; `AuroraDsqlIam` carries its
 /// AWS secret-key ref (its other fields are non-secret and live inline);
 /// `Firestore` carries one only when it is not pointed at the emulator;
@@ -1966,6 +2065,7 @@ fn keyring_refs_in(kind: &ConnectionKind) -> Vec<String> {
         } => vec![keyring_token_ref.clone()],
         ConnectionKind::Postgres { keyring_url_ref }
         | ConnectionKind::MySql { keyring_url_ref }
+        | ConnectionKind::Dolt { keyring_url_ref }
         | ConnectionKind::Neon { keyring_url_ref }
         | ConnectionKind::Supabase { keyring_url_ref }
         | ConnectionKind::AuroraDsql { keyring_url_ref }
@@ -1981,6 +2081,10 @@ fn keyring_refs_in(kind: &ConnectionKind) -> Vec<String> {
             keyring_secret_key_ref,
             ..
         } => vec![keyring_secret_key_ref.clone()],
+        ConnectionKind::TerminusDb {
+            keyring_password_ref,
+            ..
+        } => vec![keyring_password_ref.clone()],
         ConnectionKind::Firestore {
             keyring_service_account_ref,
             ..
@@ -2028,6 +2132,33 @@ fn url_backed_add(
     secret_backed_add(id, "url", url, build)
 }
 
+/// The TerminusDB arm of [`build_kind_for_add`], lifted out for length alone.
+/// Only the password reaches the keychain (ADR-0197).
+fn terminusdb_add(
+    id: &str,
+    draft: ConnectionKindDraft,
+) -> (ConnectionKind, Vec<PendingSecretWrite>) {
+    let ConnectionKindDraft::TerminusDb {
+        base_url,
+        organization,
+        database,
+        user,
+        password,
+    } = draft
+    else {
+        unreachable!("terminusdb_add is only called for a TerminusDB draft");
+    };
+    secret_backed_add(id, "password", password, |keyring_password_ref| {
+        ConnectionKind::TerminusDb {
+            base_url,
+            organization,
+            database,
+            user,
+            keyring_password_ref,
+        }
+    })
+}
+
 fn build_kind_for_add(
     id: &str,
     draft: ConnectionKindDraft,
@@ -2053,11 +2184,15 @@ fn build_kind_for_add(
             base_url,
             keyring_token_ref,
         }),
+        draft @ ConnectionKindDraft::TerminusDb { .. } => terminusdb_add(id, draft),
         ConnectionKindDraft::Postgres { url } => url_backed_add(id, url, |keyring_url_ref| {
             ConnectionKind::Postgres { keyring_url_ref }
         }),
         ConnectionKindDraft::MySql { url } => url_backed_add(id, url, |keyring_url_ref| {
             ConnectionKind::MySql { keyring_url_ref }
+        }),
+        ConnectionKindDraft::Dolt { url } => url_backed_add(id, url, |keyring_url_ref| {
+            ConnectionKind::Dolt { keyring_url_ref }
         }),
         ConnectionKindDraft::Neon { url } => url_backed_add(id, url, |keyring_url_ref| {
             ConnectionKind::Neon { keyring_url_ref }
@@ -2222,6 +2357,16 @@ mod tests {
             kind: ConnectionKindDraft::MySql {
                 url: url.to_string(),
             },
+        }
+    }
+
+    pub(super) fn dolt_draft(id: &str, url: &str) -> ConnectionDraft {
+        ConnectionDraft {
+            name: format!("Dolt {id}"),
+            kind: ConnectionKindDraft::Dolt {
+                url: url.to_string(),
+            },
+            ..mysql_draft(id, url)
         }
     }
 
@@ -3373,6 +3518,84 @@ mod tests {
             secrets.get("dbboard.supabase.url"),
             Err(SecretError::NotFound(_))
         ));
+    }
+
+    #[test]
+    fn add_dolt_routes_url_through_secret_store_and_records_keyring_ref() {
+        let (_dir, secrets, mut admin) = fresh_admin();
+        admin
+            .add(dolt_draft("ledger", "mysql://root@127.0.0.1:3306/ledger"))
+            .expect("add dolt");
+        match &admin.entries()[0].kind {
+            ConnectionKind::Dolt { keyring_url_ref } => {
+                assert_eq!(keyring_url_ref, "dbboard.ledger.url");
+            }
+            other => panic!("expected Dolt, got {other:?}"),
+        }
+        assert_eq!(
+            secrets.get("dbboard.ledger.url").expect("url"),
+            "mysql://root@127.0.0.1:3306/ledger"
+        );
+    }
+
+    #[test]
+    fn update_dolt_with_secret_set_overwrites_and_delete_purges() {
+        let (_dir, secrets, mut admin) = fresh_admin();
+        admin
+            .add(dolt_draft("ledger", "mysql://root@h/old"))
+            .expect("add");
+        admin
+            .update(
+                "ledger",
+                ConnectionEditDraft {
+                    mcp_alias: None,
+                    color: None,
+                    tag: None,
+                    mcp_write: None,
+                    ssh: SshEditField::Keep,
+                    name: "Ledger".to_string(),
+                    kind: ConnectionKindEditDraft::Dolt {
+                        url: SecretField::Set("mysql://root@h/new".to_string()),
+                    },
+                },
+            )
+            .expect("update with set");
+        assert_eq!(
+            secrets.get("dbboard.ledger.url").expect("url"),
+            "mysql://root@h/new"
+        );
+        admin.delete("ledger").expect("delete");
+        assert!(matches!(
+            secrets.get("dbboard.ledger.url"),
+            Err(SecretError::NotFound(_))
+        ));
+    }
+
+    #[test]
+    fn update_mysql_to_dolt_kind_is_rejected() {
+        // Same shape, different kind: like Postgres → Neon, switching needs
+        // delete + re-add (ADR-0191 keeps the ADR-0016 rule).
+        let (_dir, _secrets, mut admin) = fresh_admin();
+        admin
+            .add(mysql_draft("shop", "mysql://root@h/shop"))
+            .expect("add");
+        let err = admin
+            .update(
+                "shop",
+                ConnectionEditDraft {
+                    mcp_alias: None,
+                    color: None,
+                    tag: None,
+                    mcp_write: None,
+                    ssh: SshEditField::Keep,
+                    name: "shop".to_string(),
+                    kind: ConnectionKindEditDraft::Dolt {
+                        url: SecretField::Keep,
+                    },
+                },
+            )
+            .expect_err("kind change must be rejected");
+        assert!(matches!(err, ConfigError::KindMismatch { .. }), "{err:?}");
     }
 
     #[test]
@@ -6073,6 +6296,29 @@ mod tests {
             .dsn_with_stored_password("shop", "mysql://app@db:3306/shop?ssl-mode=disabled")
             .expect("graft");
         assert_eq!(merged, "mysql://app:hunter2@db:3306/shop?ssl-mode=disabled");
+    }
+
+    // A connection whose secret is gone (a wiped keychain, a profile moved to
+    // another machine) has no password to keep. Its edit form is how it gets
+    // repaired, so the URL the form built is saved as it is.
+    #[test]
+    fn dsn_with_stored_password_saves_the_url_as_given_when_nothing_is_stored() {
+        let (_dir, secrets, mut admin) = fresh_admin();
+        admin
+            .add(mysql_draft("shop", "mysql://app@db:3306/shop"))
+            .expect("add");
+        secrets.delete("dbboard.shop.url").expect("forget");
+
+        let merged = admin
+            .dsn_with_stored_password(
+                "shop",
+                "mysql://root@127.0.0.1:13307/demo?ssl-mode=disabled",
+            )
+            .expect("nothing to keep is not an error");
+        assert_eq!(
+            merged,
+            "mysql://root@127.0.0.1:13307/demo?ssl-mode=disabled"
+        );
     }
 
     // The strict half of the pair: silently saving a connection back without

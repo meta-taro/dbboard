@@ -269,12 +269,14 @@
     d1: 'conn-kind-d1',
     postgres: 'conn-kind-postgres',
     mysql: 'conn-kind-mysql',
+    dolt: 'conn-kind-dolt',
     neon: 'conn-kind-neon',
     supabase: 'conn-kind-supabase',
     aurora_dsql: 'conn-kind-aurora_dsql',
     aurora_dsql_iam: 'conn-kind-aurora_dsql_iam',
     firestore: 'conn-kind-firestore',
     mongodb: 'conn-kind-mongodb',
+    terminusdb: 'conn-kind-terminusdb',
     redis: 'conn-kind-redis',
     valkey: 'conn-kind-valkey',
     memorydb: 'conn-kind-memorydb',
@@ -313,6 +315,8 @@
     username: 'conn-field-username',
     access_key_id: 'conn-field-access-key-id',
     secret_access_key: 'conn-field-secret-access-key',
+    organization: 'conn-field-organization',
+    password: 'conn-field-db-password',
   };
 
   // "Not editable here" is only half an answer; the other half is *where*. The
@@ -809,7 +813,15 @@
           {/if}
           {#if !(f === 'url' && usesDsnFields(form.kind)) && !(f === 'service_account' && form.use_emulator)}
             <label class="field">
-              <span class="label">{i18n.t(FIELD_LABEL[f])}</span>
+              <!-- A TerminusDB connection is its server, so its base URL is
+                   not the optional override D1 and Firestore call by that name. -->
+              <span class="label">
+                {i18n.t(
+                  f === 'base_url' && form.kind === 'terminusdb'
+                    ? 'conn-terminusdb-field-url'
+                    : FIELD_LABEL[f],
+                )}
+              </span>
               {#if f === 'service_account'}
                 <!-- A textarea, not a masked input: the service-account key is
                      a multi-line JSON document, and a paste nobody can read
@@ -871,8 +883,19 @@
               {#if f === 'endpoint'}
                 <span class="hint">{i18n.t('conn-field-endpoint-hint')}</span>
               {/if}
-              {#if f === 'username'}
+              {#if f === 'username' && form.kind === 'aurora_dsql_iam'}
                 <span class="hint">{i18n.t('conn-field-username-hint')}</span>
+              {/if}
+              <!-- TerminusDB's fields; `base_url` and `database` are shared
+                   with D1, Firestore and MongoDB, hence the kind guards. -->
+              {#if f === 'base_url' && form.kind === 'terminusdb'}
+                <span class="hint">{i18n.t('conn-terminusdb-url-hint')}</span>
+              {/if}
+              {#if f === 'organization'}
+                <span class="hint">{i18n.t('conn-terminusdb-organization-hint')}</span>
+              {/if}
+              {#if f === 'database' && form.kind === 'terminusdb'}
+                <span class="hint">{i18n.t('conn-terminusdb-database-hint')}</span>
               {/if}
               {#if f === 'access_key_id'}
                 <span class="hint">{i18n.t('conn-field-access-key-id-hint')}</span>

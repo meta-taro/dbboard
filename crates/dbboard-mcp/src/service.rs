@@ -678,6 +678,9 @@ fn kind_label(kind: &ConnectionKind) -> &'static str {
         ConnectionKind::D1 { .. } => "d1",
         ConnectionKind::Postgres { .. } => "postgres",
         ConnectionKind::MySql { .. } => "mysql",
+        // Dolt takes MySQL's SQL; the label tells the agent it may also ask
+        // the `dolt_*` system tables for history (ADR-0191).
+        ConnectionKind::Dolt { .. } => "dolt",
         ConnectionKind::Neon { .. } => "neon",
         ConnectionKind::Supabase { .. } => "supabase",
         ConnectionKind::AuroraDsql { .. } => "aurora-dsql",
@@ -687,6 +690,8 @@ fn kind_label(kind: &ConnectionKind) -> &'static str {
         // The service (MemoryDB, Valkey, …) is a label for people; an agent
         // needs to know which command language to speak, and it is one.
         ConnectionKind::Redis { .. } => "redis",
+        // Takes a document query in JSON, not SQL (ADR-0197).
+        ConnectionKind::TerminusDb { .. } => "terminusdb",
     }
 }
 
@@ -2298,6 +2303,12 @@ mod tests {
                 keyring_url_ref: "r".into()
             }),
             "postgres"
+        );
+        assert_eq!(
+            kind_label(&ConnectionKind::Dolt {
+                keyring_url_ref: "r".into()
+            }),
+            "dolt"
         );
         assert_eq!(
             kind_label(&ConnectionKind::AuroraDsqlIam {
@@ -3998,9 +4009,10 @@ path = ":memory:"
         );
     }
 
-    /// The DDL the maintainer asked for by name (#137).
+    /// Table DDL is an ordinary write once a connection opts in: only
+    /// principal DDL is closed for good.
     #[tokio::test]
-    async fn run_write_applies_the_ddl_the_maintainer_asked_for() {
+    async fn run_write_applies_table_ddl() {
         let fx = seeded_turso_fixture_with_write(true).await;
         for sql in [
             "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)",
@@ -4013,8 +4025,8 @@ path = ":memory:"
         assert_eq!(tables.len(), 2);
     }
 
-    /// Opting in does not open the closed list. Both categories the
-    /// maintainer named stay refused, and say they are refused permanently
+    /// Opting in does not open the closed list. Both closed categories
+    /// stay refused, and say they are refused permanently
     /// so an agent stops instead of rephrasing.
     #[tokio::test]
     async fn opting_in_does_not_open_the_permanently_closed_list() {

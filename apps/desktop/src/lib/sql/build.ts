@@ -15,9 +15,10 @@ export type SqlDialect = 'ansi' | 'mysql';
 
 /** Map a `ConnectionView.kind` slug onto its quoting dialect. Unknown and
  *  missing kinds fall back to ANSI: it is what every adapter except MySQL
- *  accepts, so it is the safe guess for an adapter added after this code. */
+ *  accepts, so it is the safe guess for an adapter added after this code.
+ *  `dolt` is the MySQL adapter under its own name (ADR-0191). */
 export function dialectForKind(kind: string | undefined): SqlDialect {
-  return kind === 'mysql' ? 'mysql' : 'ansi';
+  return kind === 'mysql' || kind === 'dolt' ? 'mysql' : 'ansi';
 }
 
 /** Quote an identifier for `dialect`, doubling the embedded quote character so
@@ -66,7 +67,7 @@ export function countRows(
  *  because a dialect is a *spelling* difference, and Firestore's is not one:
  *  it runs a `StructuredQuery` in JSON (ADR-0093), so no amount of quoting
  *  makes `SELECT * FROM …` reach it. */
-const STRUCTURED_QUERY_KINDS = ['firestore', 'mongodb', 'redis'];
+const STRUCTURED_QUERY_KINDS = ['firestore', 'mongodb', 'redis', 'terminusdb'];
 
 /** Whether `kind` states its queries as a `StructuredQuery` instead of SQL.
  *
@@ -104,6 +105,15 @@ export function mongoFindCommand(table: TableInfo, n: number): string {
   return `{\n  "find": ${collection},\n  "limit": ${limit}\n}`;
 }
 
+/** A bounded TerminusDB document query, as the JSON text the editor shows
+ *  (ADR-0197). `type` is the class and `count` the bound; a person extends it
+ *  with a `query` template. The adapter also understands `SELECT * FROM`, but
+ *  only that, so the editor is handed the form that can grow. */
+export function terminusDocumentQuery(table: TableInfo, n: number): string {
+  const count = Math.max(1, Math.floor(n));
+  return `{\n  "type": ${JSON.stringify(table.name)},\n  "count": ${count}\n}`;
+}
+
 /** The most one `SCAN` may ask for, matching the adapter's limit (ADR-0166). */
 const MAX_REDIS_SCAN_COUNT = 1000;
 
@@ -132,6 +142,7 @@ export function browseQuery(
 ): string {
   if (kind === 'firestore') return structuredQuery(table, n);
   if (kind === 'mongodb') return mongoFindCommand(table, n);
+  if (kind === 'terminusdb') return terminusDocumentQuery(table, n);
   if (kind === 'redis') return redisScan(table, n);
   return selectTopN(table, n, dialectForKind(kind));
 }
@@ -147,6 +158,9 @@ export function countQuery(
   kind: string | undefined,
 ): string | null {
   if (kind === 'firestore') return null;
+  // The document API returns documents, not a count, and the adapter accepts
+  // no counting form (ADR-0197).
+  if (kind === 'terminusdb') return null;
   if (kind === 'mongodb') return `{ "count": ${JSON.stringify(table.name)} }`;
   // Counting the keys under a prefix means walking every one of them.
   if (kind === 'redis') return null;

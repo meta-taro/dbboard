@@ -297,6 +297,7 @@ fn kind_keyring_refs_mut(kind: &mut ConnectionKind) -> Vec<&mut String> {
         } => vec![keyring_token_ref],
         ConnectionKind::Postgres { keyring_url_ref }
         | ConnectionKind::MySql { keyring_url_ref }
+        | ConnectionKind::Dolt { keyring_url_ref }
         | ConnectionKind::Neon { keyring_url_ref }
         | ConnectionKind::Supabase { keyring_url_ref }
         | ConnectionKind::AuroraDsql { keyring_url_ref }
@@ -310,6 +311,10 @@ fn kind_keyring_refs_mut(kind: &mut ConnectionKind) -> Vec<&mut String> {
             keyring_secret_key_ref,
             ..
         } => vec![keyring_secret_key_ref],
+        ConnectionKind::TerminusDb {
+            keyring_password_ref,
+            ..
+        } => vec![keyring_password_ref],
         ConnectionKind::Firestore {
             keyring_service_account_ref,
             ..
@@ -322,9 +327,9 @@ mod tests {
     use std::sync::Arc;
 
     use super::super::tests::{
-        aurora_dsql_draft, aurora_dsql_iam_draft, d1_draft, firestore_draft, fresh_admin,
-        mongodb_draft, mysql_draft, neon_draft, pg_draft, remote_turso_draft, supabase_draft,
-        turso_draft,
+        aurora_dsql_draft, aurora_dsql_iam_draft, d1_draft, dolt_draft, firestore_draft,
+        fresh_admin, mongodb_draft, mysql_draft, neon_draft, pg_draft, remote_turso_draft,
+        supabase_draft, turso_draft,
     };
     use super::*;
     use crate::admin::{ref_owner, ConnectionDraft, SshAuthDraft, SshHostKeyDraft, SshTunnelDraft};
@@ -543,6 +548,7 @@ mod tests {
             d1_draft("d1"),
             pg_draft("pg", "postgres://u:p@example.test/app"),
             mysql_draft("my", "mysql://u:p@example.test/app"),
+            dolt_draft("dolt", "mysql://u:p@dolt.example.test/app"),
             neon_draft("neon", "postgres://u:p@neon.example.test/app"),
             supabase_draft("supa", "postgres://u:p@supa.example.test/app"),
             aurora_dsql_draft("dsql", "postgres://u:p@dsql.example.test/app"),

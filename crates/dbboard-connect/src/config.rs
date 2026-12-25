@@ -17,6 +17,7 @@ use dbboard_d1::D1Config;
 use dbboard_firestore::{FirestoreConfig, FirestoreCredentials};
 use dbboard_mongodb::MongoConfig;
 use dbboard_redis::RedisConfig;
+use dbboard_terminusdb::TerminusConfig;
 
 use crate::ssh::{resolved_ssh_from_env, ResolvedSsh, SshEnv};
 
@@ -81,6 +82,16 @@ pub enum BackendConfig {
     /// adapter (back-tick quoting, backslash-escaped literals). The URL
     /// (`mysql://…`) embeds the password, so it is redacted in `Debug`.
     MySql {
+        url: String,
+        /// Optional SSH tunnel to forward through (ADR-0069).
+        ssh: Option<ResolvedSsh>,
+    },
+    /// `MySQL`-wire connection labelled as Dolt (ADR-0191). Wire shape is
+    /// identical to [`BackendConfig::MySql`]; the distinction is the flavor
+    /// the adapter exposes through `id()`, as Neon is to Postgres. There is
+    /// no env-var path to it: `DBBOARD_MYSQL_URL` already reaches a Dolt
+    /// server, which the adapter recognises by asking (ADR-0165).
+    Dolt {
         url: String,
         /// Optional SSH tunnel to forward through (ADR-0069).
         ssh: Option<ResolvedSsh>,
@@ -151,6 +162,9 @@ pub enum BackendConfig {
         /// rewritten: every node is forwarded as the client reaches it.
         ssh: Option<ResolvedSsh>,
     },
+    /// A TerminusDB server over its HTTP API (ADR-0197). Carries the
+    /// password, so it is redacted in `Debug`.
+    TerminusDb(TerminusConfig),
 }
 
 impl BackendConfig {
@@ -175,6 +189,7 @@ impl fmt::Debug for BackendConfig {
             Self::D1(_) => f.write_str("D1(<redacted>)"),
             Self::Postgres { .. } => f.write_str("Postgres(<redacted>)"),
             Self::MySql { .. } => f.write_str("MySql(<redacted>)"),
+            Self::Dolt { .. } => f.write_str("Dolt(<redacted>)"),
             Self::Neon { .. } => f.write_str("Neon(<redacted>)"),
             Self::Supabase { .. } => f.write_str("Supabase(<redacted>)"),
             Self::AuroraDsql { .. } => f.write_str("AuroraDsql(<redacted>)"),
@@ -187,6 +202,7 @@ impl fmt::Debug for BackendConfig {
             // The URI's authority carries the password.
             Self::MongoDb(_) => f.write_str("MongoDb(<redacted>)"),
             Self::Redis { .. } => f.write_str("Redis(<redacted>)"),
+            Self::TerminusDb(_) => f.write_str("TerminusDb(<redacted>)"),
         }
     }
 }
@@ -354,6 +370,10 @@ fn attach_env_ssh(backend: BackendConfig, env: &EnvSnapshot) -> Result<BackendCo
             url,
             ssh: Some(resolved),
         }),
+        BackendConfig::Dolt { url, .. } => Ok(BackendConfig::Dolt {
+            url,
+            ssh: Some(resolved),
+        }),
         BackendConfig::Neon { url, .. } => Ok(BackendConfig::Neon {
             url,
             ssh: Some(resolved),
@@ -391,6 +411,10 @@ fn attach_env_ssh(backend: BackendConfig, env: &EnvSnapshot) -> Result<BackendCo
         BackendConfig::Firestore(_) => Err(ConfigError::SshUnsupportedKind {
             id: "env".to_string(),
             kind: "Firestore",
+        }),
+        BackendConfig::TerminusDb(_) => Err(ConfigError::SshUnsupportedKind {
+            id: "env".to_string(),
+            kind: "TerminusDB",
         }),
         // MongoDB does speak TCP, but a URI may list several hosts and
         // `mongodb+srv://` discovers a replica set from DNS. Rewriting one host
@@ -681,6 +705,10 @@ fn entry_to_backend(
             url: secrets.get(keyring_url_ref)?,
             ssh: entry_ssh(entry, secrets)?,
         }),
+        ConnectionKind::Dolt { keyring_url_ref } => Ok(BackendConfig::Dolt {
+            url: secrets.get(keyring_url_ref)?,
+            ssh: entry_ssh(entry, secrets)?,
+        }),
         ConnectionKind::Neon { keyring_url_ref } => Ok(BackendConfig::Neon {
             url: secrets.get(keyring_url_ref)?,
             ssh: entry_ssh(entry, secrets)?,
@@ -744,7 +772,32 @@ fn entry_to_backend(
             }))
         }
         ConnectionKind::Redis { .. } => redis_entry(entry, secrets),
+        ConnectionKind::TerminusDb { .. } => terminusdb_entry(entry, secrets),
     }
+}
+
+/// A TerminusDB entry (ADR-0197): every field inline but the password.
+fn terminusdb_entry(
+    entry: &ConnectionEntry,
+    secrets: &dyn SecretStore,
+) -> Result<BackendConfig, ConfigError> {
+    let ConnectionKind::TerminusDb {
+        base_url,
+        organization,
+        database,
+        user,
+        keyring_password_ref,
+    } = &entry.kind
+    else {
+        unreachable!("terminusdb_entry is only called for a TerminusDB entry");
+    };
+    Ok(BackendConfig::TerminusDb(TerminusConfig {
+        base_url: base_url.clone(),
+        organization: organization.clone(),
+        database: database.clone(),
+        user: user.clone(),
+        password: secrets.get(keyring_password_ref)?,
+    }))
 }
 
 fn redis_entry(
@@ -796,6 +849,10 @@ fn redis_backend(
         ssh,
     })
 }
+
+#[cfg(test)]
+#[path = "config_terminusdb_tests.rs"]
+mod terminusdb_tests;
 
 #[cfg(test)]
 mod tests {
@@ -950,6 +1007,16 @@ mod tests {
             kind: ConnectionKind::MySql {
                 keyring_url_ref: url_ref.to_string(),
             },
+        }
+    }
+
+    fn dolt_entry(id: &str, url_ref: &str) -> ConnectionEntry {
+        ConnectionEntry {
+            name: format!("dolt {id}"),
+            kind: ConnectionKind::Dolt {
+                keyring_url_ref: url_ref.to_string(),
+            },
+            ..mysql_entry(id, url_ref)
         }
     }
 
@@ -1783,6 +1850,20 @@ fingerprint = "SHA256:abc"
         assert!(
             matches!(cfg, BackendConfig::MySql { url, .. } if url == "mysql://from-store"),
             "MySQL URL must be loaded from the secret store"
+        );
+    }
+
+    #[test]
+    fn dolt_entry_resolves_url_through_the_secret_store() {
+        let file = file_with(vec![dolt_entry("ledger", "dbboard.ledger.url")]);
+        let secrets = InMemorySecretStore::new();
+        secrets
+            .set("dbboard.ledger.url", "mysql://from-store-as-dolt")
+            .expect("seed");
+        let cfg = resolve_backend(&empty_env(), &file, &secrets).expect("resolve");
+        assert!(
+            matches!(cfg, BackendConfig::Dolt { url, .. } if url == "mysql://from-store-as-dolt"),
+            "Dolt URL must be loaded from the secret store under the Dolt variant"
         );
     }
 

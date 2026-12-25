@@ -114,6 +114,7 @@ fn wire_id(config: &BackendConfig) -> &'static str {
         BackendConfig::D1(_) => "d1",
         BackendConfig::Postgres { .. } => "postgres",
         BackendConfig::MySql { .. } => "mysql",
+        BackendConfig::Dolt { .. } => "dolt",
         BackendConfig::Neon { .. } => "neon",
         BackendConfig::Supabase { .. } => "supabase",
         // Both Aurora DSQL variants label themselves the same way; only the
@@ -123,6 +124,7 @@ fn wire_id(config: &BackendConfig) -> &'static str {
         BackendConfig::MongoDb(_) => "mongodb",
         // Every Redis-compatible service is one adapter (ADR-0166).
         BackendConfig::Redis { .. } => "redis",
+        BackendConfig::TerminusDb(_) => "terminusdb",
     }
 }
 
@@ -132,12 +134,14 @@ const WIRE_IDS: &[&str] = &[
     "d1",
     "postgres",
     "mysql",
+    "dolt",
     "neon",
     "supabase",
     "aurora-dsql",
     "firestore",
     "mongodb",
     "redis",
+    "terminusdb",
 ];
 
 #[test]

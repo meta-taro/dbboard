@@ -38,6 +38,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::Arc;
 
 mod dolt;
+mod sysver;
 
 /// Small pool: a desktop client issues one statement at a time, so a handful
 /// of connections is plenty and keeps server-side resource use modest.
@@ -75,12 +76,13 @@ const LIST_DATABASES_SQL: &str = "SELECT schema_name FROM information_schema.sch
 /// a database name. Without one, `table_schema = DATABASE()` compared against
 /// NULL and the list came back empty, with no error.
 ///
-/// Views are excluded either way. The server's own databases (`mysql`,
+/// Views are excluded either way. A MariaDB system-versioned table reports
+/// its type as `SYSTEM VERSIONED` (ADR-0189) and is listed with the rest. The server's own databases (`mysql`,
 /// `information_schema`, `performance_schema`, `sys`) are left out of the wide
 /// listing only: a connection whose default *is* one of them asked for it by
 /// name.
 const LIST_TABLES_SQL: &str = "SELECT table_schema, table_name FROM information_schema.tables \
-     WHERE table_type = 'BASE TABLE' AND (table_schema = DATABASE() \
+     WHERE table_type IN ('BASE TABLE', 'SYSTEM VERSIONED') AND (table_schema = DATABASE() \
      OR (DATABASE() IS NULL AND table_schema NOT IN \
      ('mysql', 'information_schema', 'performance_schema', 'sys'))) \
      ORDER BY table_schema, table_name";
@@ -139,6 +141,11 @@ pub struct MySqlConfig {
 /// `dbboard-core`.
 pub const FLAVOR_MYSQL: &str = "mysql";
 
+/// Adapter identifier for a connection declared as Dolt (ADR-0191). Same wire,
+/// same SQL path, same history detection as [`FLAVOR_MYSQL`]; only the label
+/// differs, the way `neon` sits over the Postgres adapter (ADR-0018).
+pub const FLAVOR_DOLT: &str = "dolt";
+
 pub struct MySqlAdapter {
     // Only the pool is retained; the connection URL (with its password) is
     // intentionally not stored, so it cannot leak through Debug.
@@ -146,9 +153,12 @@ pub struct MySqlAdapter {
     /// Cached [`TimeoutStyle`] for this server, shared with the free `async fn`
     /// that runs the read-only transaction.
     timeout_style: Arc<AtomicU8>,
-    /// Present when the server answered `dolt_version()` at connect time
-    /// (ADR-0165). Asked once per connection; any failure means plain `MySQL`.
-    history: Option<dolt::DoltHistory>,
+    /// Present when the server keeps history: Dolt, which answers
+    /// `dolt_version()` (ADR-0165), or MariaDB with system-versioned tables
+    /// (ADR-0189). Asked once per connection; any failure means none.
+    history: Option<Box<dyn HistoryReader>>,
+    /// Stable label reported by `id()`: [`FLAVOR_MYSQL`] or [`FLAVOR_DOLT`].
+    flavor: &'static str,
 }
 
 impl MySqlAdapter {
@@ -160,6 +170,22 @@ impl MySqlAdapter {
     /// establish a connection (bad host, TLS failure, auth rejection,
     /// timeout, ...).
     pub async fn connect(config: MySqlConfig) -> DbResult<Self> {
+        Self::connect_with_flavor(config, FLAVOR_MYSQL).await
+    }
+
+    /// Connect to a server the user declared as Dolt (ADR-0191). Identical to
+    /// [`connect`](Self::connect) except that the adapter reports
+    /// [`FLAVOR_DOLT`] as its id. History is still found by asking the server
+    /// (ADR-0165), never assumed from the declaration.
+    ///
+    /// # Errors
+    ///
+    /// Same as [`connect`](Self::connect).
+    pub async fn connect_dolt(config: MySqlConfig) -> DbResult<Self> {
+        Self::connect_with_flavor(config, FLAVOR_DOLT).await
+    }
+
+    async fn connect_with_flavor(config: MySqlConfig, flavor: &'static str) -> DbResult<Self> {
         if config.url.trim().is_empty() {
             return Err(DbError::Connection(
                 "MySQL connection URL is empty".to_string(),
@@ -170,28 +196,56 @@ impl MySqlAdapter {
         // connecting; a parse failure is reduced to a fixed string by
         // `classify_error` so the password cannot leak.
         let options: MySqlConnectOptions = config.url.parse().map_err(|e| classify_error(&e))?;
-        Self::connect_options(options).await
+        Self::connect_options(options, flavor).await
     }
 
     /// Build the pool from already-parsed options, hardening the TLS policy
     /// first.
-    async fn connect_options(options: MySqlConnectOptions) -> DbResult<Self> {
+    async fn connect_options(options: MySqlConnectOptions, flavor: &'static str) -> DbResult<Self> {
         let pool = MySqlPoolOptions::new()
             .max_connections(MAX_CONNECTIONS)
             .connect_with(harden_ssl_mode(options))
             .await
             .map_err(|e| classify_error(&e))?;
         let timeout_style = Arc::new(AtomicU8::new(TimeoutStyle::Unprobed.as_u8()));
-        let history = is_dolt(&pool).await.then(|| dolt::DoltHistory {
-            pool: pool.clone(),
-            timeout_style: Arc::clone(&timeout_style),
-        });
+        let history = detect_history(&pool, &timeout_style).await;
         Ok(Self {
             pool,
             timeout_style,
             history,
+            flavor,
         })
     }
+}
+
+/// The history this server keeps, if any. Dolt is asked first: it speaks
+/// the same `information_schema`, and its history is the richer one.
+async fn detect_history(
+    pool: &MySqlPool,
+    timeout_style: &Arc<AtomicU8>,
+) -> Option<Box<dyn HistoryReader>> {
+    if is_dolt(pool).await {
+        return Some(Box::new(dolt::DoltHistory {
+            pool: pool.clone(),
+            timeout_style: Arc::clone(timeout_style),
+        }));
+    }
+    has_versioned_tables(pool).await.then(|| {
+        Box::new(sysver::SystemVersionedHistory {
+            pool: pool.clone(),
+            timeout_style: Arc::clone(timeout_style),
+        }) as Box<dyn HistoryReader>
+    })
+}
+
+/// Whether the login can see a system-versioned table. A failure of any
+/// kind means no, as for [`is_dolt`]. Tables made versioned after the
+/// connection opened are found on the next connect.
+async fn has_versioned_tables(pool: &MySqlPool) -> bool {
+    matches!(
+        sqlx::query(sysver::DETECT_SQL).fetch_optional(pool).await,
+        Ok(Some(_))
+    )
 }
 
 /// Whether the server is Dolt. Detection is by asking, never by the
@@ -208,7 +262,7 @@ async fn is_dolt(pool: &MySqlPool) -> bool {
 #[async_trait]
 impl DatabaseAdapter for MySqlAdapter {
     fn id(&self) -> &'static str {
-        FLAVOR_MYSQL
+        self.flavor
     }
 
     fn capabilities(&self) -> Capabilities {
@@ -232,7 +286,7 @@ impl DatabaseAdapter for MySqlAdapter {
     }
 
     fn history(&self) -> Option<&dyn HistoryReader> {
-        self.history.as_ref().map(|h| h as &dyn HistoryReader)
+        self.history.as_deref()
     }
 
     async fn ping(&self) -> DbResult<()> {
@@ -1070,8 +1124,8 @@ mod tests {
     use super::{
         assemble_foreign_keys, bytes_to_text, classify_error, column_from_parts, harden_ssl_mode,
         is_unknown_system_variable, qualified_ident, quote_ident, reclassify_schema, styles_to_try,
-        truncate, FkRow, TimeoutStyle, FLAVOR_MYSQL, LIST_DATABASES_SQL, LIST_TABLES_SQL,
-        PROBE_ORDER,
+        truncate, FkRow, TimeoutStyle, FLAVOR_DOLT, FLAVOR_MYSQL, LIST_DATABASES_SQL,
+        LIST_TABLES_SQL, PROBE_ORDER,
     };
     use dbboard_core::{DatabaseAdapter, DbError, TableInfo};
     use sqlx::mysql::{MySqlConnectOptions, MySqlPoolOptions, MySqlSslMode};
@@ -1088,6 +1142,14 @@ mod tests {
         // Grouped by database first, so the sidebar can build its tree in one
         // pass without re-sorting.
         assert!(LIST_TABLES_SQL.contains("ORDER BY table_schema, table_name"));
+    }
+
+    /// MariaDB reports a system-versioned table as `SYSTEM VERSIONED`, not
+    /// `BASE TABLE` (ADR-0189). It is a table like any other, so it is listed.
+    #[test]
+    fn system_versioned_tables_are_listed_with_the_base_tables() {
+        assert!(LIST_TABLES_SQL.contains("'BASE TABLE'"));
+        assert!(LIST_TABLES_SQL.contains("'SYSTEM VERSIONED'"));
     }
 
     /// The server's own bookkeeping is not what anyone opened the connection
@@ -1114,6 +1176,7 @@ mod tests {
     #[test]
     fn flavor_constant_is_stable() {
         assert_eq!(FLAVOR_MYSQL, "mysql");
+        assert_eq!(FLAVOR_DOLT, "dolt");
     }
 
     #[test]
@@ -1262,6 +1325,7 @@ mod tests {
             pool,
             timeout_style: std::sync::Arc::new(std::sync::atomic::AtomicU8::new(0)),
             history: None,
+            flavor: FLAVOR_MYSQL,
         };
         let caps = adapter.capabilities();
         assert!(caps.has_describe_table);

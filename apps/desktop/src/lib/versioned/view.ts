@@ -91,9 +91,26 @@ export function keepsNoHistory(error: string): boolean {
   );
 }
 
-/** The leading seven characters, as git and Dolt print a hash. */
+/**
+ * The leading seven characters, as git and Dolt print a hash. A history
+ * kept by time rather than by commit (MariaDB system-versioned tables,
+ * ADR-0189) names each change by its instant, which is shown whole: its
+ * first seven characters would be the year and month.
+ */
 export function shortHash(hash: string): string {
-  return hash.slice(0, 7);
+  return /[ :]/.test(hash) ? hash : hash.slice(0, 7);
+}
+
+/**
+ * What follows the hash under a commit in the log: who made it and when,
+ * leaving out what the database does not record, and the date when it is
+ * the hash itself.
+ */
+export function commitDetails(c: Commit): string[] {
+  const parts: string[] = [];
+  if (c.author) parts.push(c.author);
+  if (c.date && c.date !== c.hash) parts.push(c.date);
+  return parts;
 }
 
 /**
@@ -136,6 +153,15 @@ export function versionRows(history: RowHistory): VersionRow[] {
       ),
     };
   });
+}
+
+/**
+ * The columns that name a row in the history: the ones the history names
+ * itself when it does (XTDB's `_id`, which its catalog does not call a key),
+ * else the primary key the catalog declares.
+ */
+export function historyKey(named: string[] | null, declared: string[]): string[] {
+  return named && named.length > 0 ? named : declared;
 }
 
 /**

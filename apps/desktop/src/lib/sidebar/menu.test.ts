@@ -100,6 +100,26 @@ describe('tableMenuActions', () => {
   });
 });
 
+describe('tableMenuActions on a terminusdb connection', () => {
+  const product = { schema: null, name: 'Product' };
+
+  it('offers browse and copy, but no count', () => {
+    expect(tableMenuActions(product, 'terminusdb').map((a) => a.id)).toEqual([
+      'open-structure',
+      'select-top',
+      'copy-name',
+    ]);
+  });
+
+  it('browses with a bounded document query rather than SQL', () => {
+    expect(tableMenuActions(product, 'terminusdb').find((a) => a.id === 'select-top')).toEqual({
+      id: 'select-top',
+      n: BROWSE_ROWS,
+      sql: `{\n  "type": "Product",\n  "count": ${BROWSE_ROWS}\n}`,
+    });
+  });
+});
+
 // A Redis "table" is a key prefix (ADR-0166). Its structure is the key
 // browser, and counting it would walk every key, so the count is left out.
 describe('tableMenuActions on a redis connection', () => {
