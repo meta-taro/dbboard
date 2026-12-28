@@ -15,8 +15,8 @@ AI agent read them.**
 
 dbboard is a desktop database client for Windows and macOS. It speaks Postgres
 (and Neon, Supabase, CockroachDB, Aurora DSQL), MySQL / MariaDB, Turso /
-libSQL, Cloudflare D1, Cloud Firestore, MongoDB, TerminusDB and Redis-compatible
-stores (Redis, Valkey, Amazon MemoryDB, Amazon ElastiCache, Upstash), keeps every password in the
+libSQL, Cloudflare D1, Cloud Firestore, MongoDB, TerminusDB, Datomic and
+Redis-compatible stores (Redis, Valkey, Amazon MemoryDB, Amazon ElastiCache, Upstash), keeps every password in the
 operating system's keychain, and ships a separate MCP server so that Claude and
 other agents can read the same databases without being able to change them.
 
@@ -103,7 +103,8 @@ result, a statement that reads that table's rows one for one; picking it puts
 the statement in the editor and runs it, and those rows take edits.
 
 **See what changed.** A database that keeps its own history gets a
-*Commits* tab: Dolt, MariaDB with system-versioned tables, and TerminusDB. Pick a
+*Commits* tab: Dolt, MariaDB with system-versioned tables, TerminusDB and
+Datomic. Pick a
 change to see the rows it added, modified or removed, each changed cell
 beside its old value, or open one row to see every value it has had. A
 MariaDB table has no commits, so each change is named by the time it was
@@ -134,7 +135,7 @@ for external AI agents (ADR-0046) — read-only unless you opt a connection
 in, and never for privilege changes, `TRUNCATE` or `DROP` (ADR-0087).
 The Turso, Cloudflare
 D1, CockroachDB, Neon, Supabase, AWS Aurora DSQL, MySQL / MariaDB,
-Cloud Firestore, MongoDB, TerminusDB and Redis-compatible adapters all ship over the local HTTP backend. See
+Cloud Firestore, MongoDB, TerminusDB, Datomic and Redis-compatible adapters all ship over the local HTTP backend. See
 [`CHANGELOG.md`](CHANGELOG.md) for what
 landed and [`docs/roadmap.md`](docs/roadmap.md) for the next phase.
 
@@ -191,8 +192,10 @@ itself carries no analytics ([ADR-0195](docs/decisions.md)).
   ElastiCache, Upstash (key-value, RESP — read-only)
 - TerminusDB (document graph, HTTP API — read-only, with its commit
   history)
+- Datomic (immutable facts, REST server — read-only, with its transaction
+  history)
 
-All eleven adapters ship today. The four pg-wire flavors share the
+All twelve adapters ship today. The four pg-wire flavors share the
 generic `dbboard-postgres` adapter (`sqlx` + `tls-rustls-ring`),
 differing only in the runtime label exposed by `DatabaseAdapter::id()`
 (`"postgres"`, `"neon"`, `"supabase"`, `"aurora-dsql"`) so the
@@ -266,6 +269,26 @@ server URL, a team (`admin` when blank), an optional database (blank lists
 the team's databases), a user and a password, which goes to the OS keychain;
 plain `http` is accepted only for this machine. See
 [ADR-0197](docs/decisions.md).
+
+Datomic is the fifth, a database of immutable facts, reached through its REST
+server (`bin/rest`), which speaks EDN. Every request the crate can build is a
+`GET`, but on Datomic that is not enough: a Datalog query can call any
+function on the server's classpath, Java included. So every query is parsed
+first and refused unless each function it names is one of Datomic's
+built-in pure ones (comparison, arithmetic, `str`, `re-find`, `get-else`,
+`missing?`, the aggregates and `pull`), and what is sent is the checked query
+printed again, not the text that was typed. An attribute namespace is a table
+(`product` for `:product/*`) and an entity a row, with `:db/id` and the
+namespace's attributes as the columns. A query is Datalog in EDN —
+`[:find ?e ?sku :where [?e :product/sku ?sku]]`, or bounded as
+`{:query [:find …] :limit 100}`; the database is passed for you, so `:in` may
+name only `$`. Transactions fill the *Commits* tab: the log, a diff between two
+transactions, every version of one entity and the transaction that last
+touched it. The connection takes the REST server's URL, its storage alias
+(`dev`) and an optional database (blank lists the alias's databases). There is
+no password, because the REST server has no login — which also means anyone
+who can reach it can write to it, so keep it on this machine or behind a
+tunnel. See [ADR-0199](docs/decisions.md).
 
 Aurora DSQL also has a second connection kind, `aurora-dsql-iam`
 ([ADR-0036](docs/decisions.md)): instead of a manually supplied URL

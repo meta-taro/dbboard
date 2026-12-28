@@ -4,7 +4,8 @@
 > macOS, and an MCP server that lets an AI agent read those same databases. Engines:
 > Turso/libSQL, Cloudflare D1, PostgreSQL, CockroachDB, Neon, Supabase,
 > AWS Aurora DSQL, MySQL/MariaDB (and Dolt, with its commit history), Cloud
-> Firestore, MongoDB, TerminusDB (with its commit history), and the
+> Firestore, MongoDB, TerminusDB (with its commit history), Datomic (with its
+> transaction history), and the
 > Redis-compatible stores (Redis, Valkey, Amazon MemoryDB, Amazon ElastiCache,
 > Upstash), read-only. Rust core, Tauri 2 + SvelteKit
 > shell, MIT-licensed, self-hosted only — there is no service to sign up for.

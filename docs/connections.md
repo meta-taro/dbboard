@@ -188,6 +188,18 @@ user                 = "admin"
 keyring_password_ref = "dbboard.graph-terminusdb.password"
 
 [[connections]]
+id       = "facts-datomic"
+name     = "Facts (Datomic)"
+kind     = "datomic"
+# Read-only over the Datomic REST server (ADR-0199). `storage` is the alias
+# the server was started with; leave `database` out to list its databases.
+# There is no secret: the REST server has no login, so keep it on this
+# machine or behind something that authenticates.
+base_url = "http://localhost:8001"
+storage  = "dev"
+database = "shop"
+
+[[connections]]
 id                     = "aurora-dsql-iam-prod"
 name                   = "Aurora DSQL (IAM, prod)"
 kind                   = "aurora-dsql-iam"
