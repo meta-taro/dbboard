@@ -14,6 +14,7 @@ use dbboard_config::{
     ConfigError, ConnectionEntry, ConnectionFile, ConnectionKind, RedisService, SecretStore,
 };
 use dbboard_d1::D1Config;
+use dbboard_datomic::DatomicConfig;
 use dbboard_firestore::{FirestoreConfig, FirestoreCredentials};
 use dbboard_mongodb::MongoConfig;
 use dbboard_redis::RedisConfig;
@@ -165,6 +166,9 @@ pub enum BackendConfig {
     /// A TerminusDB server over its HTTP API (ADR-0197). Carries the
     /// password, so it is redacted in `Debug`.
     TerminusDb(TerminusConfig),
+    /// A Datomic REST server (ADR-0199). It has no secret, so its `Debug`
+    /// is the config's own.
+    Datomic(DatomicConfig),
 }
 
 impl BackendConfig {
@@ -203,6 +207,7 @@ impl fmt::Debug for BackendConfig {
             Self::MongoDb(_) => f.write_str("MongoDb(<redacted>)"),
             Self::Redis { .. } => f.write_str("Redis(<redacted>)"),
             Self::TerminusDb(_) => f.write_str("TerminusDb(<redacted>)"),
+            Self::Datomic(cfg) => f.debug_tuple("Datomic").field(cfg).finish(),
         }
     }
 }
@@ -415,6 +420,10 @@ fn attach_env_ssh(backend: BackendConfig, env: &EnvSnapshot) -> Result<BackendCo
         BackendConfig::TerminusDb(_) => Err(ConfigError::SshUnsupportedKind {
             id: "env".to_string(),
             kind: "TerminusDB",
+        }),
+        BackendConfig::Datomic(_) => Err(ConfigError::SshUnsupportedKind {
+            id: "env".to_string(),
+            kind: "Datomic",
         }),
         // MongoDB does speak TCP, but a URI may list several hosts and
         // `mongodb+srv://` discovers a replica set from DNS. Rewriting one host
@@ -773,7 +782,26 @@ fn entry_to_backend(
         }
         ConnectionKind::Redis { .. } => redis_entry(entry, secrets),
         ConnectionKind::TerminusDb { .. } => terminusdb_entry(entry, secrets),
+        ConnectionKind::Datomic { .. } => Ok(datomic_entry(entry)),
     }
+}
+
+/// A Datomic entry (ADR-0199): every field is inline, and there is no secret
+/// to resolve.
+fn datomic_entry(entry: &ConnectionEntry) -> BackendConfig {
+    let ConnectionKind::Datomic {
+        base_url,
+        storage,
+        database,
+    } = &entry.kind
+    else {
+        unreachable!("datomic_entry is only called for a Datomic entry");
+    };
+    BackendConfig::Datomic(DatomicConfig {
+        base_url: base_url.clone(),
+        storage: storage.clone(),
+        database: database.clone(),
+    })
 }
 
 /// A TerminusDB entry (ADR-0197): every field inline but the password.
@@ -853,6 +881,10 @@ fn redis_backend(
 #[cfg(test)]
 #[path = "config_terminusdb_tests.rs"]
 mod terminusdb_tests;
+
+#[cfg(test)]
+#[path = "config_datomic_tests.rs"]
+mod datomic_tests;
 
 #[cfg(test)]
 mod tests {

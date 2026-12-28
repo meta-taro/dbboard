@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 use dbboard_core::{DatabaseAdapter, DbError, DbResult};
 use dbboard_d1::D1Adapter;
+use dbboard_datomic::DatomicAdapter;
 use dbboard_firestore::FirestoreAdapter;
 use dbboard_mongodb::MongoAdapter;
 use dbboard_mysql::{MySqlAdapter, MySqlConfig};
@@ -208,6 +209,7 @@ pub async fn connect_adapter(config: BackendConfig) -> DbResult<Arc<dyn Database
             adapter.ping().await?;
             Ok(Arc::new(adapter))
         }
+        BackendConfig::Datomic(cfg) => connect_datomic(cfg).await,
         BackendConfig::MongoDb(cfg) => {
             // `connect` parses the URI (and resolves SRV) but opens no socket
             // for a plain `mongodb://`, so without this ping an unreachable
@@ -233,4 +235,15 @@ pub async fn connect_adapter(config: BackendConfig) -> DbResult<Arc<dyn Database
             Ok(Arc::new(adapter))
         }
     }
+}
+
+/// The Datomic arm of [`connect_adapter`], lifted out for length alone.
+/// `connect` builds the HTTP client only; `ping` proves the server serves the
+/// storage alias and, when one is named, the database.
+async fn connect_datomic(
+    cfg: dbboard_datomic::DatomicConfig,
+) -> DbResult<Arc<dyn DatabaseAdapter>> {
+    let adapter = DatomicAdapter::connect(cfg)?;
+    adapter.ping().await?;
+    Ok(Arc::new(adapter))
 }

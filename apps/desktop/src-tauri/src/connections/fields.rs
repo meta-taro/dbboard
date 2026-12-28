@@ -83,6 +83,12 @@ pub(crate) enum EditFieldsDto {
         database: Option<String>,
         user: String,
     },
+    /// Datomic (ADR-0199): every field comes back, since none is secret.
+    Datomic {
+        base_url: String,
+        storage: String,
+        database: Option<String>,
+    },
 }
 
 /// The non-secret parts of a stored DSN, so the edit form can offer the same
@@ -201,6 +207,15 @@ pub(crate) fn connection_edit_fields(
             database: database.clone(),
             user: user.clone(),
         },
+        ConnectionKind::Datomic {
+            base_url,
+            storage,
+            database,
+        } => EditFieldsDto::Datomic {
+            base_url: base_url.clone(),
+            storage: storage.clone(),
+            database: database.clone(),
+        },
         ConnectionKind::AuroraDsqlIam {
             endpoint,
             region,
@@ -283,5 +298,14 @@ mod tests {
             terminus.get("password").is_none(),
             "a secret must never be serialized"
         );
+
+        let datomic = serde_json::to_value(EditFieldsDto::Datomic {
+            base_url: "http://localhost:8001".to_string(),
+            storage: "dev".to_string(),
+            database: None,
+        })
+        .expect("serialize datomic");
+        assert_eq!(datomic.get("kind").unwrap(), "datomic");
+        assert_eq!(datomic.get("storage").unwrap(), "dev");
     }
 }

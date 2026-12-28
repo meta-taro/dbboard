@@ -339,6 +339,17 @@ pub enum ConnectionKind {
         user: String,
         keyring_password_ref: String,
     },
+    /// A Datomic REST server (ADR-0199). The REST API has no login, so there
+    /// is no secret and nothing in the keychain: every field is inline.
+    /// `storage` is the alias the server was started with; `database` is
+    /// `None` for a server-wide connection, which lists the alias's databases
+    /// a level below it (ADR-0162).
+    Datomic {
+        base_url: String,
+        storage: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        database: Option<String>,
+    },
 }
 
 /// Which Redis-compatible service a [`ConnectionKind::Redis`] entry is.
@@ -399,6 +410,7 @@ impl ConnectionKind {
             ConnectionKind::MongoDb { .. } => "MongoDB",
             ConnectionKind::Redis { service, .. } => service.label(),
             ConnectionKind::TerminusDb { .. } => "TerminusDB",
+            ConnectionKind::Datomic { .. } => "Datomic",
         }
     }
 
@@ -1094,6 +1106,46 @@ keyring_password_ref = "dbboard.graph.password"
         assert!(!written.contains("organization"), "{written}");
         assert!(!written.contains("database"), "{written}");
         assert!(!written.contains("password ="), "{written}");
+    }
+
+    #[test]
+    fn parses_a_datomic_entry() {
+        let toml_src = r#"
+version = 1
+
+[[connections]]
+id       = "facts"
+name     = "Facts"
+kind     = "datomic"
+base_url = "http://localhost:8001"
+storage  = "dev"
+database = "shop"
+"#;
+        let file = ConnectionFile::parse(toml_src).expect("datomic entry parses");
+        assert_eq!(
+            file.connections[0].kind,
+            ConnectionKind::Datomic {
+                base_url: "http://localhost:8001".to_string(),
+                storage: "dev".to_string(),
+                database: Some("shop".to_string()),
+            }
+        );
+        assert_eq!(file.connections[0].kind.adapter_label(), "Datomic");
+        assert!(!file.connections[0].kind.supports_ssh_tunnel());
+    }
+
+    /// A server-wide connection leaves the database out of the file.
+    #[test]
+    fn a_datomic_entry_without_a_database_round_trips() {
+        let kind = ConnectionKind::Datomic {
+            base_url: "http://localhost:8001".to_string(),
+            storage: "dev".to_string(),
+            database: None,
+        };
+        let written = toml::to_string(&kind).expect("serialises");
+        assert!(written.contains(r#"kind = "datomic""#), "{written}");
+        assert!(!written.contains("database"), "{written}");
+        assert!(!written.contains("keyring"), "{written}");
     }
 
     #[test]

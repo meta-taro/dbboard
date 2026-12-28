@@ -1580,6 +1580,7 @@ dependencies = [
  "dbboard-config",
  "dbboard-core",
  "dbboard-d1",
+ "dbboard-datomic",
  "dbboard-firestore",
  "dbboard-mongodb",
  "dbboard-mysql",

@@ -19,6 +19,7 @@ dbboard-config = { workspace = true }
 # path (not workspace deps) exactly as `dbboard-server` did before the
 # ADR-0046 extraction.
 dbboard-d1 = { path = "../dbboard-d1" }
+dbboard-datomic = { path = "../dbboard-datomic" }
 dbboard-firestore = { path = "../dbboard-firestore" }
 dbboard-mongodb = { path = "../dbboard-mongodb" }
 dbboard-redis = { path = "../dbboard-redis" }
