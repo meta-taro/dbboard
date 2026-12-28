@@ -277,6 +277,7 @@
     firestore: 'conn-kind-firestore',
     mongodb: 'conn-kind-mongodb',
     terminusdb: 'conn-kind-terminusdb',
+    datomic: 'conn-kind-datomic',
     redis: 'conn-kind-redis',
     valkey: 'conn-kind-valkey',
     memorydb: 'conn-kind-memorydb',
@@ -317,6 +318,7 @@
     secret_access_key: 'conn-field-secret-access-key',
     organization: 'conn-field-organization',
     password: 'conn-field-db-password',
+    storage: 'conn-field-storage',
   };
 
   // "Not editable here" is only half an answer; the other half is *where*. The
@@ -813,13 +815,16 @@
           {/if}
           {#if !(f === 'url' && usesDsnFields(form.kind)) && !(f === 'service_account' && form.use_emulator)}
             <label class="field">
-              <!-- A TerminusDB connection is its server, so its base URL is
-                   not the optional override D1 and Firestore call by that name. -->
+              <!-- A TerminusDB or Datomic connection is its server, so its base
+                   URL is not the optional override D1 and Firestore call by
+                   that name. -->
               <span class="label">
                 {i18n.t(
                   f === 'base_url' && form.kind === 'terminusdb'
                     ? 'conn-terminusdb-field-url'
-                    : FIELD_LABEL[f],
+                    : f === 'base_url' && form.kind === 'datomic'
+                      ? 'conn-datomic-field-url'
+                      : FIELD_LABEL[f],
                 )}
               </span>
               {#if f === 'service_account'}
@@ -896,6 +901,17 @@
               {/if}
               {#if f === 'database' && form.kind === 'terminusdb'}
                 <span class="hint">{i18n.t('conn-terminusdb-database-hint')}</span>
+              {/if}
+              <!-- Datomic's fields (ADR-0199). The URL hint carries the warning
+                   that the REST server has no login. -->
+              {#if f === 'base_url' && form.kind === 'datomic'}
+                <span class="hint">{i18n.t('conn-datomic-url-hint')}</span>
+              {/if}
+              {#if f === 'storage'}
+                <span class="hint">{i18n.t('conn-datomic-storage-hint')}</span>
+              {/if}
+              {#if f === 'database' && form.kind === 'datomic'}
+                <span class="hint">{i18n.t('conn-datomic-database-hint')}</span>
               {/if}
               {#if f === 'access_key_id'}
                 <span class="hint">{i18n.t('conn-field-access-key-id-hint')}</span>

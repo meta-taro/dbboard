@@ -490,6 +490,7 @@ describe('CONNECTION_KINDS', () => {
       'firestore',
       'mongodb',
       'terminusdb',
+      'datomic',
       'redis',
       'valkey',
       'memorydb',

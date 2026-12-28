@@ -34,6 +34,9 @@ export type ConnectionKind =
   // TerminusDB (ADR-0197): a server URL, team, optional database, user and
   // password, read-only over its HTTP API.
   | 'terminusdb'
+  // Datomic (ADR-0199): a REST server URL, its storage alias and an optional
+  // database. The REST API has no login, so there is no secret.
+  | 'datomic'
   // Redis-compatible stores (ADR-0166). Five entries in the picker, one kind on
   // the backend (`redis`): the service is a label and a set of defaults.
   | RedisService;
@@ -76,6 +79,7 @@ export const CONNECTION_KINDS: readonly ConnectionKind[] = [
   'firestore',
   'mongodb',
   'terminusdb',
+  'datomic',
   ...REDIS_SERVICES,
 ] as const;
 
@@ -107,7 +111,9 @@ export type FormField =
   // TerminusDB (ADR-0197). `base_url`, `database` and `username` above are
   // shared; the team and the password are this kind's alone.
   | 'organization'
-  | 'password';
+  | 'password'
+  // Datomic (ADR-0199): the storage alias the REST server serves.
+  | 'storage';
 
 // Kinds that can front an SSH tunnel (ADR-0069): the TCP/URL-bearing engines.
 // Turso (embedded/libSQL HTTP) and D1 (HTTP) have no host:port to forward, so
@@ -194,6 +200,7 @@ export interface ConnectionForm extends DsnParts {
   secret_access_key: string; // secret
   organization: string; // terminusdb (optional, blank = admin)
   password: string; // terminusdb secret
+  storage: string; // datomic storage alias
   // Firestore only (ADR-0093): connect to the local emulator, which has no
   // credential at all. Distinct from a blank `service_account`, which on edit
   // means "keep the stored one" — so the choice needs its own flag, exactly as
@@ -306,6 +313,8 @@ export type EditFields = (
       database: string | null;
       user: string;
     }
+  // Every field comes back: a Datomic connection has no secret (ADR-0199).
+  | { kind: 'datomic'; base_url: string; storage: string; database: string | null }
   // The URL is the secret (ADR-0166); the two settings beside it come back so
   // the form opens on the service and mode it was saved with.
   | { kind: 'redis'; cluster: boolean; service: RedisService }
@@ -365,6 +374,7 @@ export function emptyForm(): ConnectionForm {
     access_key_id: '',
     secret_access_key: '',
     organization: '',
+    storage: '',
     password: '',
     use_emulator: false,
     cluster: false,
@@ -509,6 +519,13 @@ export function formForEdit(id: string, name: string, fields: EditFields): Conne
         database: fields.database ?? '',
         username: fields.user,
       };
+    case 'datomic':
+      return {
+        ...base,
+        base_url: fields.base_url,
+        storage: fields.storage,
+        database: fields.database ?? '',
+      };
     // One backend kind opens as whichever of the five services it was saved as.
     case 'redis':
       return { ...base, kind: fields.service, cluster: fields.cluster };
@@ -562,6 +579,8 @@ export function fieldsForKind(kind: ConnectionKind): FormField[] {
       return ['uri', 'database'];
     case 'terminusdb':
       return ['base_url', 'organization', 'database', 'username', 'password'];
+    case 'datomic':
+      return ['base_url', 'storage', 'database'];
     case 'redis':
     case 'valkey':
     case 'memorydb':
@@ -597,6 +616,9 @@ function optionalFields(kind: ConnectionKind): readonly FormField[] {
   // TerminusDB needs its server, so `base_url` is required here; a blank team
   // is `admin`, and a blank database lists the team's databases (ADR-0162).
   if (kind === 'terminusdb') return ['organization', 'database'] as const;
+  // Datomic needs its REST server and alias; a blank database lists the
+  // alias's databases (ADR-0162).
+  if (kind === 'datomic') return ['database'] as const;
   return ['base_url'] as const;
 }
 
@@ -617,6 +639,9 @@ export function secretFields(kind: ConnectionKind): FormField[] {
       return ['uri'];
     case 'terminusdb':
       return ['password'];
+    // The REST API takes no credential at all.
+    case 'datomic':
+      return [];
     // The URL carries the ACL user's password.
     case 'redis':
     case 'valkey':
@@ -850,6 +875,8 @@ export function buildKindInput(form: ConnectionForm): Record<string, unknown> {
       return redisInput(form, clean(form.url));
     case 'terminusdb':
       return terminusInput(form, form.password);
+    case 'datomic':
+      return datomicInput(form);
     case 'aurora_dsql_iam':
       return {
         kind: 'aurora_dsql_iam',
@@ -892,6 +919,17 @@ function terminusInput(form: ConnectionForm, password: string | null): Record<st
     database: blank(form.database) ? null : clean(form.database),
     user: clean(form.username),
     password,
+  };
+}
+
+// Shared by add and edit so the two cannot drift; with no secret, they send
+// the same payload.
+function datomicInput(form: ConnectionForm): Record<string, unknown> {
+  return {
+    kind: 'datomic',
+    base_url: clean(form.base_url),
+    storage: clean(form.storage),
+    database: blank(form.database) ? null : clean(form.database),
   };
 }
 
@@ -961,6 +999,8 @@ export function buildKindEditInput(form: ConnectionForm): Record<string, unknown
       return redisInput(form, blank(form.url) ? null : clean(form.url));
     case 'terminusdb':
       return terminusInput(form, blank(form.password) ? null : form.password);
+    case 'datomic':
+      return datomicInput(form);
     case 'postgres':
     case 'mysql':
     case 'dolt':
