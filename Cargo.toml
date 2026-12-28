@@ -12,6 +12,7 @@ members = [
     "crates/dbboard-connect",
     "crates/dbboard-core",
     "crates/dbboard-d1",
+    "crates/dbboard-datomic",
     "crates/dbboard-firestore",
     "crates/dbboard-mcp",
     "crates/dbboard-mongodb",
@@ -84,6 +85,10 @@ dbboard-redis = { path = "crates/dbboard-redis" }
 # document API. Like Firestore, read-only is structural — the crate builds no
 # request that writes — and the commit graph is read through `HistoryReader`.
 dbboard-terminusdb = { path = "crates/dbboard-terminusdb" }
+# Datomic adapter (ADR-0199): a read-only client of Datomic's REST server.
+# Every request is a GET, and every Datalog query passes an allow-list of pure
+# functions first, because a query can otherwise run code on the server.
+dbboard-datomic = { path = "crates/dbboard-datomic" }
 # SSH local-forward tunnel (ADR-0069): a pure-Rust SSH client (russh) that
 # opens a bastion-gated database's port on a loopback address so the ordinary
 # TCP adapters connect through it. Leaf crate — depends on russh + tokio only,
