@@ -16370,3 +16370,191 @@ base64 screenshots contain short list words by chance.
   code comments, one test name, six sentences in this log and one in
   `docs/internal-testing.md`). History is not rewritten. Four old commit
   messages still contain an internal role name.
+
+
+## ADR-0199 — Datomic as a read-only adapter, with an allow-list for Datalog (2026-12-28)
+
+**Context.** Datomic is a database of immutable facts: every assertion and
+retraction is kept with the transaction that made it, and the database can
+be read as of any point in time. It speaks no protocol dbboard already has.
+Its peer and client libraries are JVM-only, so the one way in from Rust is
+the Datomic REST server (`bin/rest`), which serves a storage's databases
+over HTTP (the roadmap's "New adapter, read-only"). Checked against Datomic
+Pro 1.0.7745 with the dev transactor.
+
+Three facts about the REST server shape everything below:
+
+- It answers in **EDN only**. `Accept: application/json` is refused with
+  "No acceptable resource available".
+- It has **no authentication**. Anyone who can reach the port can read and
+  write every database of the storage it serves.
+- Its writes are `POST`s (a transaction to `/data/{storage}/{db}/`, a new
+  database to `/data/{storage}/`), but **a `GET` is not read-only either**.
+  `GET /api/query` runs the Datalog query it is given, and a Datalog query
+  can call functions: an unqualified name resolves in `clojure.core`, a
+  qualified one anywhere on the server's classpath. Sent as a `GET`,
+  `[:find ?x :where [(java.lang.System/getProperty "user.name") ?x]]`
+  returned the OS user the server runs as, `clojure.core/str` worked the
+  same way, and so did the unqualified `range`. `slurp`, `spit` and `eval`
+  are as reachable as they are.
+
+**Decision.**
+
+1. **Route.** A new crate, `dbboard-datomic`, over `reqwest`, shaped like
+   `dbboard-terminusdb`. It depends on `dbboard-core` only and adds no
+   third-party crate: a small EDN reader and writer lives in the crate
+   (`edn/`). The EDN crates on crates.io are either unmaintained or
+   general-purpose serde formats; this adapter needs a reader that is
+   *strict* — one that refuses Clojure syntax EDN does not define rather
+   than guessing — and a writer whose output reads back as the same tree,
+   both of which are easier to prove in some 750 lines with their tests
+   than to audit in a dependency.
+2. **Only `GET`s.** One `endpoint` module builds every request, and
+   `ReadEndpoint::method` answers `GET` for each of its four variants: the
+   storage list, the database list, one database's basis, and a query.
+   Names are pushed as path segments, so a `/` or `..` in a storage or
+   database name is encoded rather than followed. The query's database
+   argument (`{:db/alias "storage/db" :as-of t :history true}`) is built
+   there from the connection and printed by the EDN writer, so the typed
+   text never names the database, a time or another input.
+3. **The guard: an allow-list over the parsed query.** Every query this
+   crate sends — typed in the editor, sent by an agent, or built by the
+   history code — is parsed and walked by `guard`, and the query endpoint
+   takes only the `CheckedQuery` that `guard::check` returns. A query is
+   refused unless every name in it is one of:
+   - a variable (`?x`), a source (`$`), `_`, or the find-spec markers `.`
+     and `...`;
+   - in an expression clause (`[(f …)]` or `[(f …) binding]`), a function
+     on this list: `= == not= != < > <= >= compare + - * / quot rem mod inc
+     dec max min zero? pos? neg? even? odd? str subs re-find re-matches
+     re-seq re-pattern name namespace count ground get-else get-some
+     missing? tuple untuple fulltext identity get`;
+   - in `:find`, an aggregate on this list: `count count-distinct sum avg
+     median variance stddev distinct min max rand sample`, or `pull`;
+   - as a clause, `not`, `not-join`, `or`, `or-join` or `and`;
+   - in a pull pattern, `*`.
+
+   The functions are Datomic's own built-ins and pure `clojure.core`
+   functions of their arguments; none reads a file, the environment, a var
+   or a class, and none calls a function it is handed. Anything else is
+   refused by name, with the reason: a qualified symbol or one containing
+   `.` (Java interop, `datomic.api/*`, a custom aggregate) as code that runs
+   on the server; an unqualified one off the list as not on the list; a
+   variable in function position as a function bound to a variable. A list
+   anywhere but in function position (a nested call) is refused, and so is
+   a symbol where a constant belongs. `:in` may name only `$`: the adapter
+   passes the database and nothing else, which also shuts out rules, the
+   other place a function call could hide (a list clause that is not one
+   of the five above is named as a rule call and refused). Only `#inst` and
+   `#uuid` are accepted as tagged literals. The keys a query may have are
+   `:find`, `:with`, `:in` and `:where`; `:keys`/`:strs`/`:syms`, which
+   change the result's shape, are refused rather than half-supported.
+
+   The list is closed on purpose. A deny-list would have to know every
+   function on the server's classpath; this one only has to know which
+   functions are pure. It stops code from running, not a read from being
+   expensive: a regular expression or a large join can still cost the
+   server time, as any read can.
+
+   **What is sent is the checked tree, printed again** by the EDN writer,
+   never the typed text. The reader is stricter than Clojure's (no quote,
+   regex, `#=`, ratio or hex syntax; nesting and chained `#_` discards are
+   bounded), so a form Datomic's reader would see differently from this
+   one is refused before it can matter, and comments or discarded forms in
+   the typed text never reach the server.
+4. **Query form.** Datalog in EDN, in vector form (`[:find ?e :where …]`)
+   or map form (`{:find [?e] :where […]}`). Datalog has no limit of its
+   own, so the arg-map of Datomic's client API is accepted too:
+   `{:query <query> :limit n :offset n}`, sent as the REST server's
+   `limit`/`offset` parameters. `:args` is refused for the reason `:in` is.
+   The app's browse statement, exactly `SELECT * FROM "namespace" LIMIT n`,
+   is read as the namespace's entities; other SQL is refused with the form
+   to use. "Select top 100" in the app writes an arg-map query that pulls
+   every entity with an attribute in the namespace, which a person can then
+   edit. A scalar find (`?x .`) is sent as a relation and its first row
+   kept, because the REST server turns every answer into a sequence: a
+   string came back as its characters and a number as an error. A tuple
+   find is sent with no page for the same reason.
+5. **Mapping.** A table is an attribute namespace (`product` for
+   `:product/*`), excluding Datomic's own (`db`, `db.*`, `fressian`); an
+   attribute with no namespace belongs to no table and is not shown. A row
+   is an entity with at least one attribute in the namespace, read with
+   `pull`; its columns are `:db/id`, then the namespace's attributes by
+   ident, typed from `:db/valueType` (`string`, `long`, `ref`, with
+   `, many` for cardinality many). A ref is shown as the entity id it
+   points at, a cardinality-many value or a tuple as `Value::Json`, an
+   instant as RFC 3339 text in UTC, a boolean as `Value::Json` as in
+   Firestore. Datomic has no required attributes, so every column but
+   `:db/id` is nullable. No column is declared a primary key, as in
+   ADR-0197; history names `:db/id` through `HistoryReader::row_key`.
+   `list_indexes` lists the unique attributes, none `plain`, since an
+   entity may lack the attribute (ADR-0181). Attribute sets are passed to
+   queries as entity ids rather than idents, which keeps URLs short.
+6. **Configuration.** A base URL, the storage alias the REST server was
+   started with (`dev`), and an optional database. There is no secret:
+   nothing goes to the keychain, and credentials in the base URL are
+   refused rather than ignored. Plain `http` is accepted for any host,
+   since no password travels; the server itself is the exposure (see
+   Consequences). Without a database the connection is server-wide:
+   `list_databases` lists the alias's databases and `list_tables` is empty.
+7. **History.** Filled the way MariaDB's is (ADR-0189), since Datomic keeps
+   no authors or messages:
+   - a commit is a transaction. Its hash is the transaction's `t` (the
+     number `:as-of` takes; a full transaction entity id is accepted too),
+     its date is `:db/txInstant`, and its message names the namespaces it
+     touched, with `schema` for one that changed an attribute. The
+     bootstrap transactions Datomic stamps 1970-01-01 are left out. The log
+     is read in a window of `t` below the basis that widens until it holds
+     enough transactions, so a long-lived database is not read from its
+     first transaction for a page of ten.
+   - a diff between two `t`s is the entities touched through the
+     namespace's attributes between them (a `:history` query), pulled as of
+     each side and compared like every other history source. Their ids go
+     into the URL, so a diff of more than 200 entities is refused.
+   - a row's history is the entity pulled as of each transaction that
+     touched one of its attributes in the namespace, at most 100 versions;
+     a transaction that retracted the entity holds no version and is left
+     out.
+   - blame is the newest transaction that touched each current entity.
+
+**Alternatives.**
+
+- **The client API or a peer.** Both are JVM libraries; reaching them from
+  Rust means shipping a JVM or a sidecar. Datomic Cloud's HTTP client
+  protocol is undocumented and signed per deployment.
+- **Trusting the verb.** Treating `GET /api/query` as read-only, as the
+  REST documentation's split between `GET` and `POST` suggests. Rejected:
+  it is code execution on the server, shown above.
+- **A deny-list** of known-dangerous functions (`eval`, interop, `slurp`).
+  Rejected: unqualified names resolve in `clojure.core` and qualified ones
+  anywhere on the classpath, so the list could never be finished.
+- **Refusing only qualified names.** Rejected for the same reason:
+  `slurp` and `spit` are unqualified.
+- **Forwarding the typed text after checking it.** Rejected in favour of
+  printing the checked tree: two readers that disagree on one escape would
+  let the server see a form the guard never did.
+- **A third-party EDN crate.** See 1.
+
+**Consequences.** Datomic databases can be listed, browsed, queried in
+Datalog and their transaction history read through the ordinary adapter
+and history traits, and no request this crate can build writes or runs code
+off the list. A live test (`tests/datomic_live.rs`, skipped unless
+`DBBOARD_DATOMIC_URL` is set) creates a throwaway database, writes four
+transactions, and checks browse, Datalog, the refused queries, log, diff,
+row history and blame against a real server; the REST API cannot delete a
+database, so the throwaway stays in that storage. The guard narrows what a
+query may say: rules, inputs, custom aggregates, database functions and
+`:keys` result maps are not available here. The commit log's messages cost
+a `:history` scan over the user attributes' datoms, because the REST server
+does not expose the transaction log (`tx-range`); on a very large database
+that is the slow part of the Commits tab.
+
+The REST server's lack of authentication is not something an adapter can
+fix: whoever can reach its port can run arbitrary code through a query, no
+matter what dbboard sends. The connection form is to say so, and the server
+should listen on a loopback address or behind something that authenticates.
+
+**Not yet done.** The adapter is not in the connection list when this is
+written: no `kind = "datomic"` in `dbboard-config`, no factory arm, no MCP
+or form wiring, and nothing of it seen on screen. Datomic Cloud and Datomic
+Local, which have no REST server, are not reachable this way.
