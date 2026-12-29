@@ -58,6 +58,11 @@ pub fn scoped_to_database(config: BackendConfig, database: &str) -> DbResult<Bac
             terminus.database = Some(database.to_owned());
             BackendConfig::TerminusDb(terminus)
         }
+        // A Datomic database is part of the alias the adapter builds.
+        BackendConfig::Datomic(mut datomic) => {
+            datomic.database = Some(database.to_owned());
+            BackendConfig::Datomic(datomic)
+        }
         // The tree lists D1 databases by name; the adapter looks the id up.
         BackendConfig::D1(mut d1) => {
             d1.database_id = String::new();
@@ -88,6 +93,9 @@ pub fn configured_database(config: &BackendConfig) -> Option<String> {
     }
     if let BackendConfig::TerminusDb(terminus) = config {
         return terminus.database.clone().filter(|db| !db.trim().is_empty());
+    }
+    if let BackendConfig::Datomic(datomic) = config {
+        return datomic.database.clone().filter(|db| !db.trim().is_empty());
     }
     if let BackendConfig::D1(d1) = config {
         let id = d1.database_id.trim();
@@ -337,6 +345,37 @@ mod tests {
         );
         assert_eq!(configured_database(&terminus(None)), None);
         assert_eq!(configured_database(&terminus(Some(" "))), None);
+    }
+
+    fn datomic(database: Option<&str>) -> BackendConfig {
+        BackendConfig::Datomic(dbboard_datomic::DatomicConfig {
+            base_url: "http://localhost:8001".into(),
+            storage: "dev".into(),
+            database: database.map(str::to_owned),
+        })
+    }
+
+    /// A server-wide Datomic connection opens one of the alias's databases
+    /// by setting its database field (ADR-0199).
+    #[test]
+    fn datomic_is_scoped_by_its_database_field() {
+        let BackendConfig::Datomic(scoped) =
+            scoped_to_database(datomic(None), "shop").expect("scoped")
+        else {
+            panic!("still Datomic")
+        };
+        assert_eq!(scoped.database.as_deref(), Some("shop"));
+        assert_eq!(scoped.storage, "dev");
+    }
+
+    #[test]
+    fn datomic_reports_the_database_it_was_saved_with() {
+        assert_eq!(
+            configured_database(&datomic(Some("shop"))).as_deref(),
+            Some("shop")
+        );
+        assert_eq!(configured_database(&datomic(None)), None);
+        assert_eq!(configured_database(&datomic(Some(" "))), None);
     }
 
     /// A `MongoDB` connection chooses its database with a field of its own,

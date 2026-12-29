@@ -288,7 +288,7 @@ fn entry_keyring_refs_mut(entry: &mut ConnectionEntry) -> Vec<&mut String> {
 /// The mutable twin of `keyring_refs_in`; see [`entry_keyring_refs_mut`].
 fn kind_keyring_refs_mut(kind: &mut ConnectionKind) -> Vec<&mut String> {
     match kind {
-        ConnectionKind::Turso { .. } => Vec::new(),
+        ConnectionKind::Turso { .. } | ConnectionKind::Datomic { .. } => Vec::new(),
         ConnectionKind::TursoRemote {
             keyring_token_ref, ..
         }

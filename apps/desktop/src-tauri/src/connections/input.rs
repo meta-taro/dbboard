@@ -104,6 +104,13 @@ pub(crate) enum KindInput {
         user: String,
         password: String,
     },
+    /// A Datomic REST server (ADR-0199). No secret; a blank database is a
+    /// server-wide connection.
+    Datomic {
+        base_url: String,
+        storage: String,
+        database: Option<String>,
+    },
 }
 
 /// Edit-time kind. Secret fields are `Option`: absent or blank means
@@ -190,6 +197,12 @@ pub(crate) enum KindEditInput {
         database: Option<String>,
         user: String,
         password: Option<String>,
+    },
+    /// Datomic (ADR-0199). Every field is replaced as sent.
+    Datomic {
+        base_url: String,
+        storage: String,
+        database: Option<String>,
     },
 }
 
@@ -301,6 +314,15 @@ pub(crate) fn to_add_draft(
             database: none_if_blank(database),
             user,
             password,
+        },
+        KindInput::Datomic {
+            base_url,
+            storage,
+            database,
+        } => ConnectionKindDraft::Datomic {
+            base_url,
+            storage,
+            database: none_if_blank(database),
         },
     };
     ConnectionDraft {
@@ -421,6 +443,15 @@ pub(crate) fn to_edit_draft(
             user,
             password: secret_field(password),
         },
+        KindEditInput::Datomic {
+            base_url,
+            storage,
+            database,
+        } => ConnectionKindEditDraft::Datomic {
+            base_url,
+            storage,
+            database: none_if_blank(database),
+        },
     };
     ConnectionEditDraft {
         mcp_write,
@@ -436,6 +467,10 @@ pub(crate) fn to_edit_draft(
 #[cfg(test)]
 #[path = "input_terminusdb_tests.rs"]
 mod terminusdb_tests;
+
+#[cfg(test)]
+#[path = "input_datomic_tests.rs"]
+mod datomic_tests;
 
 #[cfg(test)]
 mod tests {

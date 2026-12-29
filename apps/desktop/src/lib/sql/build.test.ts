@@ -7,6 +7,8 @@ import {
   dialectForKind,
   structuredQuery,
   terminusDocumentQuery,
+  datomicBrowseQuery,
+  datomicCountQuery,
   mongoFindCommand,
   browseQuery,
   countQuery,
@@ -260,6 +262,37 @@ describe('terminusdb', () => {
   it('is not SQL, so the grid stays read-only and there is no count', () => {
     expect(usesStructuredQuery('terminusdb')).toBe(true);
     expect(countQuery({ schema: null, name: 'Product' }, 'terminusdb')).toBeNull();
+  });
+});
+
+// Datomic takes Datalog in EDN (ADR-0199). Datalog has no limit, so the
+// browse is the client API's arg-map with `:limit`; counting is an aggregate.
+describe('datomic', () => {
+  const product = { schema: null, name: 'product' };
+
+  it('browses with a bounded arg-map query over the namespace', () => {
+    expect(browseQuery(product, 100, 'datomic')).toBe(datomicBrowseQuery(product, 100));
+    expect(datomicBrowseQuery(product, 100)).toBe(
+      '{:query [:find (pull ?e [*])\n' +
+        '         :where [?a :db/ident ?ident]\n' +
+        '         [?a :db/valueType]\n' +
+        '         [(namespace ?ident) ?ns]\n' +
+        '         [(= ?ns "product")]\n' +
+        '         [?e ?a]]\n' +
+        ' :limit 100}',
+    );
+  });
+
+  it('escapes the namespace and bounds the limit', () => {
+    const q = datomicBrowseQuery({ schema: null, name: 'we"ird' }, 0);
+    expect(q).toContain('[(= ?ns "we\\"ird")]');
+    expect(q).toContain(':limit 1}');
+  });
+
+  it('counts with an aggregate, and is not SQL', () => {
+    expect(countQuery(product, 'datomic')).toBe(datomicCountQuery(product));
+    expect(datomicCountQuery(product)).toMatch(/^\[:find \(count \?e\) \.\n :where /);
+    expect(usesStructuredQuery('datomic')).toBe(true);
   });
 });
 

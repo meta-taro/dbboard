@@ -36,6 +36,8 @@ dbboard/
     │                       #   ADR-0091/0095/0096)
     ├── dbboard-terminusdb/ # adapter: TerminusDB (HTTP document API,
     │                       #   read-only, commit history — ADR-0197)
+    ├── dbboard-datomic/    # adapter: Datomic (REST server, EDN, read-only,
+    │                       #   allow-listed Datalog, history — ADR-0199)
     ├── dbboard-tunnel/     # SSH local port-forward over russh (ADR-0069)
     ├── dbboard-connect/    # connection factory: connections.toml entry +
     │                       #   keyring secret -> connected adapter (ADR-0046);

@@ -107,6 +107,25 @@ WOQL is refused. The commit log, diffs, a document's versions and blame are
 read through the history view. Plain `http` is accepted only for a loopback
 host, because basic auth sends the password on every request.
 
+### Datomic
+
+Read-only over the Datomic REST server (ADR-0199). Runtime adapter id is
+`"datomic"`.
+
+| Server | Tier 1 | Tier 2 | Notes |
+|---|---|---|---|
+| Datomic Pro (REST server, `bin/rest`) | `1.0.x` | — | Live test `crates/dbboard-datomic/tests/datomic_live.rs`, gated on `DBBOARD_DATOMIC_URL` (and `DBBOARD_DATOMIC_STORAGE` when the alias is not `dev`); run a dev transactor and `bin/rest -p 8001 dev datomic:dev://localhost:4334/`. Checked against 1.0.7745. |
+| Datomic Cloud / Datomic Local | — | — | No REST server; not reachable this way. |
+
+Queries are Datalog in EDN, bounded with the arg-map
+(`{:query [:find …] :limit 100}`). Every query is checked against an
+allow-list of Datomic's built-in pure functions before it is sent, because a
+query can call any function on the server's classpath; rules and inputs
+other than `$` are refused. The transaction log, diffs between two `t`s, an
+entity's versions and blame are read through the history view. The REST
+server has no login, so it should listen on a loopback address or sit behind
+something that authenticates.
+
 ### PostgreSQL-wire (CockroachDB / Neon / Supabase / Aurora DSQL / vanilla Postgres)
 
 Shared `dbboard-postgres` adapter on `sqlx 0.8 + tls-rustls-ring`.

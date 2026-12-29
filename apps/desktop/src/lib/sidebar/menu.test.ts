@@ -120,6 +120,26 @@ describe('tableMenuActions on a terminusdb connection', () => {
   });
 });
 
+describe('tableMenuActions on a datomic connection', () => {
+  const product = { schema: null, name: 'product' };
+
+  it('offers browse, count and copy', () => {
+    expect(tableMenuActions(product, 'datomic').map((a) => a.id)).toEqual([
+      'open-structure',
+      'select-top',
+      'count-rows',
+      'copy-name',
+    ]);
+  });
+
+  it('browses with a bounded Datalog query rather than SQL', () => {
+    const top = tableMenuActions(product, 'datomic').find((a) => a.id === 'select-top');
+    expect(top).toMatchObject({ id: 'select-top', n: BROWSE_ROWS });
+    expect(top && 'sql' in top ? top.sql : '').toMatch(/^\{:query \[:find \(pull \?e \[\*\]\)/);
+    expect(top && 'sql' in top ? top.sql : '').toContain(`:limit ${BROWSE_ROWS}}`);
+  });
+});
+
 // A Redis "table" is a key prefix (ADR-0166). Its structure is the key
 // browser, and counting it would walk every key, so the count is left out.
 describe('tableMenuActions on a redis connection', () => {

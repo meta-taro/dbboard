@@ -125,6 +125,7 @@ fn wire_id(config: &BackendConfig) -> &'static str {
         // Every Redis-compatible service is one adapter (ADR-0166).
         BackendConfig::Redis { .. } => "redis",
         BackendConfig::TerminusDb(_) => "terminusdb",
+        BackendConfig::Datomic(_) => "datomic",
     }
 }
 
@@ -142,6 +143,7 @@ const WIRE_IDS: &[&str] = &[
     "mongodb",
     "redis",
     "terminusdb",
+    "datomic",
 ];
 
 #[test]

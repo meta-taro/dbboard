@@ -42,6 +42,8 @@ use crate::store::{
     RedisService, SshTunnelToml,
 };
 
+#[cfg(test)]
+mod datomic_tests;
 mod repair;
 #[cfg(test)]
 mod terminusdb_tests;
@@ -202,6 +204,13 @@ pub enum ConnectionKindDraft {
         database: Option<String>,
         user: String,
         password: String,
+    },
+    /// A Datomic REST server (ADR-0199). No secret: every field is a plain
+    /// setting.
+    Datomic {
+        base_url: String,
+        storage: String,
+        database: Option<String>,
     },
 }
 
@@ -371,6 +380,12 @@ pub enum ConnectionKindEditDraft {
         database: Option<String>,
         user: String,
         password: SecretField,
+    },
+    /// Datomic (ADR-0199). No secret, so every field is replaced as sent.
+    Datomic {
+        base_url: String,
+        storage: String,
+        database: Option<String>,
     },
 }
 
@@ -1509,6 +1524,18 @@ impl ConnectionAdmin {
                 },
                 draft @ ConnectionKindEditDraft::TerminusDb { .. },
             ) => self.apply_terminusdb_edit(id, keyring_password_ref, draft, &mut applied)?,
+            (
+                ConnectionKind::Datomic { .. },
+                ConnectionKindEditDraft::Datomic {
+                    base_url,
+                    storage,
+                    database,
+                },
+            ) => ConnectionKind::Datomic {
+                base_url,
+                storage,
+                database,
+            },
             (_, _) => {
                 return Err(ConfigError::KindMismatch { id: id.to_string() });
             }
@@ -2056,7 +2083,7 @@ fn url_only_edit(
 /// so the whole URI is the secret).
 fn keyring_refs_in(kind: &ConnectionKind) -> Vec<String> {
     match kind {
-        ConnectionKind::Turso { .. } => Vec::new(),
+        ConnectionKind::Turso { .. } | ConnectionKind::Datomic { .. } => Vec::new(),
         ConnectionKind::TursoRemote {
             keyring_token_ref, ..
         }
@@ -2159,6 +2186,24 @@ fn terminusdb_add(
     })
 }
 
+/// The Datomic arm of [`build_kind_for_add`], lifted out for length alone.
+/// It has no secret, so nothing is queued for the keychain (ADR-0199).
+fn datomic_kind(id: &str, draft: ConnectionKindDraft) -> ConnectionKind {
+    let ConnectionKindDraft::Datomic {
+        base_url,
+        storage,
+        database,
+    } = draft
+    else {
+        unreachable!("datomic_kind is only called for a Datomic draft, not `{id}`'s");
+    };
+    ConnectionKind::Datomic {
+        base_url,
+        storage,
+        database,
+    }
+}
+
 fn build_kind_for_add(
     id: &str,
     draft: ConnectionKindDraft,
@@ -2185,6 +2230,7 @@ fn build_kind_for_add(
             keyring_token_ref,
         }),
         draft @ ConnectionKindDraft::TerminusDb { .. } => terminusdb_add(id, draft),
+        draft @ ConnectionKindDraft::Datomic { .. } => (datomic_kind(id, draft), Vec::new()),
         ConnectionKindDraft::Postgres { url } => url_backed_add(id, url, |keyring_url_ref| {
             ConnectionKind::Postgres { keyring_url_ref }
         }),

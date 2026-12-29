@@ -67,7 +67,7 @@ export function countRows(
  *  because a dialect is a *spelling* difference, and Firestore's is not one:
  *  it runs a `StructuredQuery` in JSON (ADR-0093), so no amount of quoting
  *  makes `SELECT * FROM …` reach it. */
-const STRUCTURED_QUERY_KINDS = ['firestore', 'mongodb', 'redis', 'terminusdb'];
+const STRUCTURED_QUERY_KINDS = ['firestore', 'mongodb', 'redis', 'terminusdb', 'datomic'];
 
 /** Whether `kind` states its queries as a `StructuredQuery` instead of SQL.
  *
@@ -114,6 +114,32 @@ export function terminusDocumentQuery(table: TableInfo, n: number): string {
   return `{\n  "type": ${JSON.stringify(table.name)},\n  "count": ${count}\n}`;
 }
 
+/** The where clause that finds every entity with an attribute in the
+ *  namespace `table` names (ADR-0199): its attributes first, then the entities
+ *  that have one, which reads the index per attribute rather than every datom. */
+function datomicNamespaceWhere(table: TableInfo): string {
+  return (
+    `:where [?a :db/ident ?ident]\n` +
+    `         [?a :db/valueType]\n` +
+    `         [(namespace ?ident) ?ns]\n` +
+    `         [(= ?ns ${JSON.stringify(table.name)})]\n` +
+    `         [?e ?a]`
+  );
+}
+
+/** A bounded Datomic query for the first entities of a namespace, as the EDN
+ *  the editor shows (ADR-0199). Datalog has no limit of its own, so it is the
+ *  client API's arg-map, whose `:limit` the adapter sends as the page. */
+export function datomicBrowseQuery(table: TableInfo, n: number): string {
+  const limit = Math.max(1, Math.floor(n));
+  return `{:query [:find (pull ?e [*])\n         ${datomicNamespaceWhere(table)}]\n :limit ${limit}}`;
+}
+
+/** How many entities have an attribute in the namespace. */
+export function datomicCountQuery(table: TableInfo): string {
+  return `[:find (count ?e) .\n ${datomicNamespaceWhere(table)}]`;
+}
+
 /** The most one `SCAN` may ask for, matching the adapter's limit (ADR-0166). */
 const MAX_REDIS_SCAN_COUNT = 1000;
 
@@ -143,6 +169,7 @@ export function browseQuery(
   if (kind === 'firestore') return structuredQuery(table, n);
   if (kind === 'mongodb') return mongoFindCommand(table, n);
   if (kind === 'terminusdb') return terminusDocumentQuery(table, n);
+  if (kind === 'datomic') return datomicBrowseQuery(table, n);
   if (kind === 'redis') return redisScan(table, n);
   return selectTopN(table, n, dialectForKind(kind));
 }
@@ -161,6 +188,7 @@ export function countQuery(
   // The document API returns documents, not a count, and the adapter accepts
   // no counting form (ADR-0197).
   if (kind === 'terminusdb') return null;
+  if (kind === 'datomic') return datomicCountQuery(table);
   if (kind === 'mongodb') return `{ "count": ${JSON.stringify(table.name)} }`;
   // Counting the keys under a prefix means walking every one of them.
   if (kind === 'redis') return null;

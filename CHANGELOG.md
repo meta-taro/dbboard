@@ -13,6 +13,21 @@ public API is the HTTP contract in
 
 ### Added
 
+- **Datomic connections, read-only, with their transaction history**
+  (ADR-0199). Pick *Datomic* in the add-connection form and give the REST
+  server's URL (`bin/rest`), its storage alias (`dev`) and a database, or
+  none to list the alias's databases. There is no password, because the
+  REST server has no login; the form says what that means. An attribute
+  namespace is a table and an entity a row, with `:db/id` and the
+  namespace's attributes as the columns. A query is Datalog in EDN,
+  bounded as `{:query [:find …] :limit 100}`, and "Select top 100" writes
+  one for you. Because a Datomic query can call any function on the
+  server, Java included, every query is checked against a list of
+  Datomic's built-in pure functions before it is sent, and only `GET`s are
+  ever sent. The *Commits* tab shows the transactions, the entities two
+  transactions apart, every version of one entity and the transaction that
+  last touched it. The HTTP contract gains the adapter id `"datomic"`, and
+  agents see the kind `datomic`.
 - **TerminusDB connections, read-only, with their commit history**
   (ADR-0197). Pick *TerminusDB* in the add-connection form and give the
   server URL, the team (`admin` when blank), a database or none to list

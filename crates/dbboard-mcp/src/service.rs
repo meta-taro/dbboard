@@ -692,6 +692,8 @@ fn kind_label(kind: &ConnectionKind) -> &'static str {
         ConnectionKind::Redis { .. } => "redis",
         // Takes a document query in JSON, not SQL (ADR-0197).
         ConnectionKind::TerminusDb { .. } => "terminusdb",
+        // Takes Datalog in EDN, not SQL (ADR-0199).
+        ConnectionKind::Datomic { .. } => "datomic",
     }
 }
 

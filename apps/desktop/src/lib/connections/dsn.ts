@@ -84,6 +84,8 @@ const NON_DSN_KINDS: readonly ConnectionKind[] = [
   // TerminusDB (ADR-0197): an HTTP server URL with the user and password in
   // boxes of their own, never a DSN.
   'terminusdb',
+  // Datomic (ADR-0199): a REST server URL and an alias, never a DSN.
+  'datomic',
 ] as const;
 
 export function usesDsnFields(kind: ConnectionKind): boolean {
