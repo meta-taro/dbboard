@@ -9,8 +9,6 @@ public API is the HTTP contract in
 
 ## [Unreleased]
 
-## [0.34.0] — 2026-12-24 — History of MariaDB system-versioned tables
-
 ### Added
 
 - **Datomic connections, read-only, with their transaction history**
@@ -28,6 +26,11 @@ public API is the HTTP contract in
   transactions apart, every version of one entity and the transaction that
   last touched it. The HTTP contract gains the adapter id `"datomic"`, and
   agents see the kind `datomic`.
+
+## [0.34.0] — 2026-12-24 — History of MariaDB system-versioned tables
+
+### Added
+
 - **TerminusDB connections, read-only, with their commit history**
   (ADR-0197). Pick *TerminusDB* in the add-connection form and give the
   server URL, the team (`admin` when blank), a database or none to list
