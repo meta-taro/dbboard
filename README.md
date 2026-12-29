@@ -779,7 +779,8 @@ The last four work on the connection list itself, and none of them opens a
 database. `add_connection` registers a connection in `connections.toml` so a
 database an agent has just set up is usable without asking a person to
 retype its path — and only for the kinds that store nothing in the keychain,
-a local SQLite/libSQL file and the Firestore emulator (ADR-0134). Everything
+a local SQLite/libSQL file, the Firestore emulator and a Datomic REST server
+(ADR-0134, ADR-0200). Everything
 that needs a password, a token or a key is refused in the tool's own
 description, before the credential is sent rather than after.
 `set_connection_mark` and `move_connection` colour and reorder the list

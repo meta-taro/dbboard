@@ -61,11 +61,20 @@ pub struct AddConnectionParams {
     /// The display name the operator will see in the app's sidebar.
     pub name: String,
     /// `turso` for a SQLite/libSQL file on this machine, `firestore` for the
-    /// Firestore emulator. No other kind can be registered here.
+    /// Firestore emulator, `datomic` for a Datomic REST server. No other kind
+    /// can be registered here.
     pub kind: String,
     /// For `turso`: the absolute path to the database file. Not a URL.
     #[serde(default)]
     pub path: Option<String>,
+    /// For `datomic`: the storage alias the REST server was started with
+    /// (the `dev` in `bin/rest -p 8001 dev datomic:dev://…`).
+    #[serde(default)]
+    pub storage: Option<String>,
+    /// For `datomic`: the database name. Omit to list every database under
+    /// the storage alias.
+    #[serde(default)]
+    pub database: Option<String>,
     /// For `firestore`: the emulator's project id (e.g. `demo-project`).
     #[serde(default)]
     pub project_id: Option<String>,
@@ -74,7 +83,8 @@ pub struct AddConnectionParams {
     pub database_id: Option<String>,
     /// For `firestore`: the emulator's HTTP address, e.g.
     /// `http://127.0.0.1:8080`. Required — it is what distinguishes the
-    /// emulator from a real project.
+    /// emulator from a real project. For `datomic`: the REST server's
+    /// address, e.g. `http://localhost:8001`.
     #[serde(default)]
     pub base_url: Option<String>,
 }
@@ -455,7 +465,7 @@ Use it when you have just been handed this server and want to know what it is fo
     #[tool(
         description = "Register a new database connection in dbboard, so a database you just set up is usable straight away without asking a person to retype its path.         
 
-Only connections that need NO credential can be registered: `turso` (a SQLite/libSQL file on this machine — pass `path`) and `firestore` (the local Firestore emulator — pass `project_id` and `base_url`). Everything else — Postgres, MySQL, Dolt, Neon, Supabase, Aurora DSQL, D1, MongoDB, Redis, TerminusDB, Turso Cloud — needs a password, token, or key, and is refused permanently: no setting enables it, so do not rephrase or retry. Say the operator must add it in the dbboard app, and do not send the credential here.         
+Only connections that need NO credential can be registered: `turso` (a SQLite/libSQL file on this machine — pass `path`), `firestore` (the local Firestore emulator — pass `project_id` and `base_url`) and `datomic` (a Datomic REST server, which has no login — pass `base_url`, `storage` and optionally `database`). Everything else — Postgres, MySQL, Dolt, Neon, Supabase, Aurora DSQL, D1, MongoDB, Redis, TerminusDB, Turso Cloud — needs a password, token, or key, and is refused permanently: no setting enables it, so do not rephrase or retry. Say the operator must add it in the dbboard app, and do not send the credential here.         
 
 The connection is created read-only: `mcp_write` stays off and only a human can turn it on. A dbboard window that is already open lists it after a refresh."
     )]
@@ -469,6 +479,8 @@ The connection is created read-only: `mcp_write` stays off and only a human can 
             project_id,
             database_id,
             base_url,
+            storage,
+            database,
         }): Parameters<AddConnectionParams>,
     ) -> Result<CallToolResult, McpError> {
         let kind = match kind.trim().to_ascii_lowercase().as_str() {
@@ -484,9 +496,17 @@ The connection is created read-only: `mcp_write` stays off and only a human can 
                 database_id,
                 base_url: base_url.unwrap_or_default(),
             },
+            "datomic" => NewConnectionKind::Datomic {
+                base_url: base_url.unwrap_or_default(),
+                storage: storage.unwrap_or_default(),
+                database,
+            },
             other => {
                 return Err(to_mcp(&ServiceError::InvalidRequest(format!(
-                    "kind {other:?} cannot be registered here: only \"turso\" (a local                      SQLite/libSQL file) and \"firestore\" (the local emulator) need no                      credential. Everything else must be added by the operator in the                      dbboard app"
+                    "kind {other:?} cannot be registered here: only \"turso\" (a local \
+                     SQLite/libSQL file), \"firestore\" (the local emulator) and \
+                     \"datomic\" (a REST server with no login) need no credential. \
+                     Everything else must be added by the operator in the dbboard app"
                 ))))
             }
         };
@@ -1579,6 +1599,10 @@ mod tests {
         assert!(
             description.contains("mcp_write"),
             "add_connection does not say the new connection cannot be written to"
+        );
+        assert!(
+            description.contains("`datomic`"),
+            "add_connection does not offer the Datomic REST server, which has no login"
         );
     }
 
