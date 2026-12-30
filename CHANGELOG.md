@@ -25,7 +25,9 @@ public API is the HTTP contract in
   ever sent. The *Commits* tab shows the transactions, the entities two
   transactions apart, every version of one entity and the transaction that
   last touched it. The HTTP contract gains the adapter id `"datomic"`, and
-  agents see the kind `datomic`.
+  agents see the kind `datomic`. An agent can register one with
+  `add_connection` too, because nothing about it is secret; a URL that
+  carries a user and password is refused (ADR-0200).
 
 ## [0.34.0] — 2026-12-24 — History of MariaDB system-versioned tables
 

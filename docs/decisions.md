@@ -16558,3 +16558,31 @@ should listen on a loopback address or behind something that authenticates.
 written: no `kind = "datomic"` in `dbboard-config`, no factory arm, no MCP
 or form wiring, and nothing of it seen on screen. Datomic Cloud and Datomic
 Local, which have no REST server, are not reachable this way.
+
+## ADR-0200 — `add_connection` registers a Datomic REST server (2026-12-30)
+
+**Context.** ADR-0134 limited `add_connection` to the kinds whose whole
+configuration is non-secret, and named the two that existed then: a local
+SQLite/libSQL file and the Firestore emulator. The rule was about secrets, not
+about those two names. Datomic (ADR-0199) arrived later and meets the rule:
+its REST server has no login, so a connection is a URL, a storage alias and a
+database name, none of them secret. Leaving it out meant an agent that had
+just started a Datomic server still had to ask a person to type three plain
+values into the form, and the tool description wrongly listed it among the
+kinds that need a credential.
+
+**Decision.** `add_connection` accepts `kind = "datomic"` with `base_url`,
+`storage` and an optional `database`. `NewConnectionKind::Datomic` has no
+field that can hold a secret, so the boundary of ADR-0134 stays structural.
+
+The one way a secret could still arrive is inside the URL, as
+`http://user:password@host`. The server would ignore it, and storing it would
+put a password in `connections.toml` in plain text. A `base_url` whose
+authority contains `@` is therefore refused, and the message does not repeat
+the URL, so the password is not echoed back into the transcript. Only `http`
+and `https` are accepted.
+
+**Consequences.** The description now names three kinds. Plain `http` is
+still accepted for any host, as in the form (ADR-0199): the server offers no
+authentication to protect, and the adapter only ever sends reads.
+

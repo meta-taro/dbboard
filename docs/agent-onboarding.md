@@ -130,8 +130,9 @@ level.
 
 `add_connection` registers a new connection, so a database you have just
 set up is usable without asking anyone to retype its path (ADR-0134). Only
-two kinds: a SQLite/libSQL file on this machine, and the local Firestore
-emulator. They are the two whose whole configuration is non-secret.
+three kinds: a SQLite/libSQL file on this machine, the local Firestore
+emulator, and a Datomic REST server (ADR-0200). They are the three whose
+whole configuration is non-secret.
 Everything else — Postgres, MySQL, Neon, Supabase, Aurora DSQL, D1,
 MongoDB, Turso Cloud — needs a password, a token or a key, and is refused
 permanently: no setting turns it on, so do not rephrase and retry, and do

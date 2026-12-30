@@ -152,6 +152,19 @@ ignore = [
     # bump, and drop both lines then.
     { id = "RUSTSEC-2026-0545", reason = "zip 4: WinZip AES entries skip the MAC check. Needs the aes-crypto feature, which nothing enables here (zip is built with no features); the updater opens no password-protected entry" },
     { id = "RUSTSEC-2026-0548", reason = "zip 4: ZipStreamReader uses local-header names. The updater uses ZipArchive, which reads the central directory, and only on an archive whose signature it has already verified" },
+
+    # ---- eventsource-stream, via reqwest-eventsource ---------------------
+    #
+    # The AI panel's streamed answers (dbboard-anthropic, dbboard-openai) are
+    # read through reqwest-eventsource, which wraps this crate. A body that
+    # starts with a UTF-8 byte order mark panics while the BOM is stripped.
+    # Only the AI endpoint the operator configured controls that first byte,
+    # and the panic unwinds the one task reading that answer: the request
+    # fails, the app and its database connections carry on. No fixed release
+    # exists. Clears at a fixed eventsource-stream or a reqwest-eventsource
+    # that drops it; replacing the SSE reader ourselves is the alternative if
+    # neither comes.
+    { id = "RUSTSEC-2026-0733", reason = "eventsource-stream 0.2.3 via reqwest-eventsource: panic on a leading BOM. Only the configured AI endpoint controls the body, and the panic ends that one streamed answer; no fixed release yet" },
 ]
 
 [licenses]

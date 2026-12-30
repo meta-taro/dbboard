@@ -178,6 +178,13 @@ pub enum NewConnectionKind {
         database_id: Option<String>,
         base_url: String,
     },
+    /// A Datomic REST server, which has no login at all (ADR-0199), so
+    /// nothing here could be a secret unless someone put one in the URL.
+    Datomic {
+        base_url: String,
+        storage: String,
+        database: Option<String>,
+    },
 }
 
 /// Result of [`McpService::ui_locale`]: what the UI language is set to, and
@@ -388,7 +395,47 @@ fn draft_kind(kind: NewConnectionKind) -> Result<ConnectionKindDraft, ServiceErr
                 service_account: None,
             })
         }
+        NewConnectionKind::Datomic {
+            base_url,
+            storage,
+            database,
+        } => datomic_draft(&base_url, &storage, database),
     }
+}
+
+/// The Datomic arm of [`draft_kind`].
+fn datomic_draft(
+    base_url: &str,
+    storage: &str,
+    database: Option<String>,
+) -> Result<ConnectionKindDraft, ServiceError> {
+    let base_url = required("base_url", base_url)?;
+    let storage = required("storage", storage)?;
+    let Some((_, rest)) = base_url
+        .split_once("://")
+        .filter(|(scheme, _)| matches!(*scheme, "http" | "https"))
+    else {
+        return Err(ServiceError::InvalidRequest(format!(
+            "base_url must be the REST server's HTTP address, got {base_url:?}"
+        )));
+    };
+    // The server asks for no login, so a user and password in the authority
+    // can only be a mistake, and storing it would put a password in a plain
+    // config file. The URL is left out of the message so the password is not
+    // repeated back into the transcript.
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if authority.contains('@') {
+        return Err(ServiceError::InvalidRequest(
+            "base_url carries a login, but a Datomic REST server takes none: \
+             send the address without the user and password"
+                .to_owned(),
+        ));
+    }
+    Ok(ConnectionKindDraft::Datomic {
+        base_url,
+        storage,
+        database: optional(database),
+    })
 }
 
 /// Check that `path` names a file a dump may create, returning it as a
@@ -5090,6 +5137,66 @@ path = ":memory:"
 
         assert_eq!(view.kind, "firestore");
         assert!(!written(&fx).contains("keyring"), "{}", written(&fx));
+    }
+
+    fn datomic_request(base_url: &str, storage: &str) -> NewConnection {
+        NewConnection {
+            id: "facts".to_string(),
+            name: "Facts".to_string(),
+            kind: NewConnectionKind::Datomic {
+                base_url: base_url.to_string(),
+                storage: storage.to_string(),
+                database: Some("shop".to_string()),
+            },
+        }
+    }
+
+    /// The Datomic REST server has no login, so its whole configuration is
+    /// as non-secret as a file path.
+    #[tokio::test]
+    async fn add_connection_registers_a_datomic_server() {
+        let fx = fixture();
+        let view = fx
+            .service
+            .add_connection(datomic_request("http://localhost:8001", "dev"))
+            .await
+            .expect("add");
+
+        assert_eq!(view.kind, "datomic");
+        let toml = written(&fx);
+        assert!(toml.contains("storage = \"dev\""), "{toml}");
+        assert!(toml.contains("database = \"shop\""), "{toml}");
+        assert!(!toml.contains("keyring"), "{toml}");
+    }
+
+    /// The server takes no credential, so one in the URL is a mistake that
+    /// would otherwise be written into the config file in plain text.
+    #[tokio::test]
+    async fn add_connection_refuses_a_datomic_url_carrying_a_login() {
+        let fx = fixture();
+        let err = fx
+            .service
+            .add_connection(datomic_request(
+                "http://admin:hunter2@localhost:8001",
+                "dev",
+            ))
+            .await
+            .expect_err("a login in the URL is a credential");
+        assert!(
+            matches!(&err, ServiceError::InvalidRequest(m) if !m.contains("hunter2")),
+            "refused without echoing the password, got {err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn add_connection_needs_the_datomic_storage_alias() {
+        let fx = fixture();
+        let err = fx
+            .service
+            .add_connection(datomic_request("http://localhost:8001", " "))
+            .await
+            .expect_err("the alias is required");
+        assert!(matches!(&err, ServiceError::InvalidRequest(m) if m.contains("storage")));
     }
 
     /// A remote libSQL URL is not a file path, and the token that goes with
